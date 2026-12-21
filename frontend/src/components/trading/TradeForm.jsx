@@ -15,9 +15,10 @@ function TradeForm({
   minAmount = 1,
   maxAmount,
   submitting = false,
+  selectedAsset,
+  onAssetChange,
   onTradeIntent,
 }) {
-  const [selectedAsset, setSelectedAsset] = useState('EUR/USD');
   const [amount, setAmount] = useState('');
   const [duration, setDuration] = useState(180);
   const [error, setError] = useState('');
@@ -63,17 +64,20 @@ function TradeForm({
 
   return (
     <div className="space-y-5">
-      {/* ACCOUNT BALANCE */}
       <BalanceCard balance={balance} currency={currency} />
 
-      {/* ASSET SELECTION */}
       <section className="space-y-3">
         <h3 className="text-sm font-semibold text-gray-200">Select Asset</h3>
 
-        <AssetSelector selectedAsset={selectedAsset} onAssetChange={setSelectedAsset} />
+        <AssetSelector
+          selectedAsset={selectedAsset}
+          onAssetChange={(value) => {
+            onAssetChange(value);
+            setError('');
+          }}
+        />
       </section>
 
-      {/* INVESTMENT */}
       <InvestmentInput
         amount={amount}
         onAmountChange={(value) => {
@@ -85,13 +89,10 @@ function TradeForm({
         currency={currency}
       />
 
-      {/* DURATION */}
       <TradeDuration duration={duration} onDurationChange={setDuration} />
 
-      {/* PAYOUT */}
       <PayoutDisplay amount={amount} payoutPercentage={payoutPercentage} currency={currency} />
 
-      {/* VALIDATION MESSAGE */}
       {error && (
         <div
           role="alert"
@@ -102,7 +103,6 @@ function TradeForm({
         </div>
       )}
 
-      {/* TRADE ACTIONS */}
       <div className="space-y-3">
         <BuySellButtons
           onBuy={() => handleTrade('BUY')}

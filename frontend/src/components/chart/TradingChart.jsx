@@ -1,12 +1,15 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createChart, CandlestickSeries, ColorType } from 'lightweight-charts';
 import { ZoomIn, ZoomOut, Maximize2, RotateCcw } from 'lucide-react';
+
+import ChartTradeMarkers from './ChartTradeMarkers';
 
 function TradingChart({
   data = [],
   loading = false,
   asset = 'EUR/USD',
   timeframe = '1m',
+  tradeMarkers = [],
   onVisibleRangeChange,
   onCrosshairMove,
   onSeriesReady,
@@ -16,45 +19,35 @@ function TradingChart({
   const candleSeriesRef = useRef(null);
   const resizeObserverRef = useRef(null);
 
+  const [candleSeries, setCandleSeries] = useState(null);
+
   // Create chart.
   useEffect(() => {
     const container = chartContainerRef.current;
-
     if (!container) return;
 
     const chart = createChart(container, {
       width: container.clientWidth,
       height: container.clientHeight || 500,
-
       layout: {
-        background: {
-          type: ColorType.Solid,
-          color: '#121821',
-        },
+        background: { type: ColorType.Solid, color: '#121821' },
         textColor: '#8994a5',
         fontFamily: 'Inter, Arial, sans-serif',
       },
-
       grid: {
         vertLines: { color: '#202936' },
         horzLines: { color: '#202936' },
       },
-
       rightPriceScale: {
         borderColor: '#303b49',
-        scaleMargins: {
-          top: 0.1,
-          bottom: 0.1,
-        },
+        scaleMargins: { top: 0.1, bottom: 0.1 },
       },
-
       timeScale: {
         borderColor: '#303b49',
         timeVisible: true,
         secondsVisible: false,
         rightOffset: 8,
       },
-
       crosshair: {
         mode: 0,
         vertLine: {
@@ -70,14 +63,12 @@ function TradingChart({
           labelBackgroundColor: '#3b82f6',
         },
       },
-
       handleScroll: {
         mouseWheel: true,
         pressedMouseMove: true,
         horzTouchDrag: true,
         vertTouchDrag: false,
       },
-
       handleScale: {
         axisPressedMouseMove: true,
         mouseWheel: true,
@@ -85,7 +76,7 @@ function TradingChart({
       },
     });
 
-    const candleSeries = chart.addSeries(CandlestickSeries, {
+    const series = chart.addSeries(CandlestickSeries, {
       upColor: '#16c784',
       downColor: '#ea3943',
       borderUpColor: '#16c784',
@@ -95,9 +86,10 @@ function TradingChart({
     });
 
     chartRef.current = chart;
-    candleSeriesRef.current = candleSeries;
+    candleSeriesRef.current = series;
+    setCandleSeries(series);
 
-    onSeriesReady?.(candleSeries);
+    onSeriesReady?.(series);
 
     const handleVisibleRangeChange = (range) => {
       onVisibleRangeChange?.(range);
@@ -108,7 +100,6 @@ function TradingChart({
     };
 
     chart.timeScale().subscribeVisibleTimeRangeChange(handleVisibleRangeChange);
-
     chart.subscribeCrosshairMove(handleCrosshairMove);
 
     resizeObserverRef.current = new ResizeObserver((entries) => {
@@ -118,7 +109,7 @@ function TradingChart({
 
       chart.applyOptions({
         width: Math.floor(width),
-        height: Math.max(300, Math.floor(height)),
+        height: Math.max(350, Math.floor(height)),
       });
     });
 
@@ -128,10 +119,10 @@ function TradingChart({
       resizeObserverRef.current?.disconnect();
 
       chart.timeScale().unsubscribeVisibleTimeRangeChange(handleVisibleRangeChange);
-
       chart.unsubscribeCrosshairMove(handleCrosshairMove);
 
       onSeriesReady?.(null);
+      setCandleSeries(null);
 
       chart.remove();
 
@@ -141,14 +132,23 @@ function TradingChart({
     };
   }, []);
 
-  // Update chart data when market data changes.
+  // Reset chart when selected market or timeframe changes.
   useEffect(() => {
-    const candleSeries = candleSeriesRef.current;
+    const chart = chartRef.current;
+    const series = candleSeriesRef.current;
+
+    if (!chart || !series) return;
+
+    series.setData([]);
+    chart.timeScale().fitContent();
+  }, [asset, timeframe]);
+
+  // Update chart data.
+  useEffect(() => {
+    const series = candleSeriesRef.current;
     const chart = chartRef.current;
 
-    if (!candleSeries || !chart || !Array.isArray(data)) {
-      return;
-    }
+    if (!series || !chart || !Array.isArray(data)) return;
 
     try {
       const formattedData = data
@@ -181,7 +181,7 @@ function TradingChart({
         (candle, index, array) => index === 0 || candle.time !== array[index - 1].time
       );
 
-      candleSeries.setData(uniqueData);
+      series.setData(uniqueData);
 
       if (uniqueData.length > 0) {
         chart.timeScale().fitContent();
@@ -191,32 +191,21 @@ function TradingChart({
     }
   }, [data]);
 
-  // Reset chart when selected market or timeframe changes.
-  useEffect(() => {
-    const chart = chartRef.current;
-    const candleSeries = candleSeriesRef.current;
-
-    if (!chart || !candleSeries) return;
-
-    candleSeries.setData([]);
-
-    chart.timeScale().fitContent();
-  }, [asset, timeframe]);
-
   const handleZoomIn = () => {
     const chart = chartRef.current;
     if (!chart) return;
 
-    const range = chart.timeScale().getVisibleLogicalRange();
+    const timeScale = chart.timeScale();
+    const range = timeScale.getVisibleLogicalRange();
 
     if (!range) return;
 
     const center = (range.from + range.to) / 2;
-    const width = Math.max(5, (range.to - range.from) * 0.8);
+    const halfRange = (range.to - range.from) / 4;
 
-    chart.timeScale().setVisibleLogicalRange({
-      from: center - width / 2,
-      to: center + width / 2,
+    timeScale.setVisibleLogicalRange({
+      from: center - halfRange,
+      to: center + halfRange,
     });
   };
 
@@ -224,16 +213,17 @@ function TradingChart({
     const chart = chartRef.current;
     if (!chart) return;
 
-    const range = chart.timeScale().getVisibleLogicalRange();
+    const timeScale = chart.timeScale();
+    const range = timeScale.getVisibleLogicalRange();
 
     if (!range) return;
 
     const center = (range.from + range.to) / 2;
-    const width = (range.to - range.from) * 1.25;
+    const halfRange = (range.to - range.from) / 1;
 
-    chart.timeScale().setVisibleLogicalRange({
-      from: center - width / 2,
-      to: center + width / 2,
+    timeScale.setVisibleLogicalRange({
+      from: center - halfRange,
+      to: center + halfRange,
     });
   };
 
@@ -242,14 +232,20 @@ function TradingChart({
   };
 
   return (
-    <section className="flex h-full min-h-[420px] flex-col overflow-hidden rounded-xl border border-[#252e3a] bg-[#121821]">
+    <section className="flex min-h-[500px] flex-col overflow-hidden rounded-xl border border-[#252e3a] bg-[#121821]">
       <div className="flex min-h-[52px] flex-wrap items-center justify-between gap-3 border-b border-[#252e3a] px-4 py-3">
-        <div>
-          <h2 className="text-sm font-semibold text-white">Price Chart</h2>
+        <div className="flex flex-wrap items-center gap-3">
+          <div>
+            <h2 className="text-sm font-semibold text-white">Price Chart</h2>
+            <p className="mt-1 text-xs text-[#8994a5]">
+              {asset} · {timeframe} · Candlestick
+            </p>
+          </div>
 
-          <p className="mt-1 text-xs text-[#8994a5]">
-            {asset} · {timeframe} · Candlestick
-          </p>
+          <span className="inline-flex items-center gap-1.5 rounded-md border border-amber-500/30 bg-amber-500/10 px-2 py-1 text-[10px] font-semibold tracking-wider text-amber-400">
+            <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
+            DEMO DATA
+          </span>
         </div>
 
         <div className="flex items-center gap-1">
@@ -291,8 +287,17 @@ function TradingChart({
         </div>
       </div>
 
-      <div className="relative min-h-0 flex-1">
+      <div className="border-b border-[#252e3a] bg-[#0f151e] px-4 py-2">
+        <p className="text-[11px] text-[#8994a5]">
+          Simulated market data for frontend demonstration only. Prices are not live market quotes.
+        </p>
+      </div>
+
+      <div className="relative min-h-[350px] flex-1">
         <div ref={chartContainerRef} className="absolute inset-0" />
+
+        {/* Dynamic trade entry markers */}
+        <ChartTradeMarkers series={candleSeries} markers={tradeMarkers} />
 
         {loading && (
           <div className="absolute inset-0 z-10 flex items-center justify-center bg-[#121821]/70">
@@ -307,7 +312,6 @@ function TradingChart({
           <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
             <div className="text-center">
               <p className="text-sm font-medium text-[#a0aaba]">Waiting for market data</p>
-
               <p className="mt-1 text-xs text-[#778395]">
                 Historical candles will appear here when available.
               </p>

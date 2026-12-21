@@ -15,13 +15,19 @@ function TradeResult({ trade, onClose }) {
   const isWin = String(trade.result || '').toUpperCase() === 'WIN';
   const isLoss = String(trade.result || '').toUpperCase() === 'LOSS';
 
-  const resultColor = isWin ? 'text-[#16c784]' : isLoss ? 'text-[#ea3943]' : 'text-gray-400';
+  const accent = isWin ? 'text-[#16c784]' : isLoss ? 'text-[#ea3943]' : 'text-gray-400';
 
-  const resultBackground = isWin
-    ? 'bg-[#16c784]/10 border-[#16c784]/20'
+  const borderColor = isWin
+    ? 'border-[#16c784]/30'
     : isLoss
-      ? 'bg-[#ea3943]/10 border-[#ea3943]/20'
-      : 'bg-gray-500/10 border-gray-500/20';
+      ? 'border-[#ea3943]/30'
+      : 'border-[#303b49]';
+
+  const background = isWin
+    ? 'bg-[#16c784]/[0.06]'
+    : isLoss
+      ? 'bg-[#ea3943]/[0.06]'
+      : 'bg-[#121821]';
 
   const formatValue = (value) => {
     if (value === null || value === undefined || value === '') {
@@ -45,79 +51,68 @@ function TradeResult({ trade, onClose }) {
   };
 
   const currency = trade.currency || 'USD';
-  const profitLoss = Number(trade.profitLoss);
+  const profitLoss =
+    trade.profitLoss === null || trade.profitLoss === undefined ? null : Number(trade.profitLoss);
+
+  const hasProfitLoss = Number.isFinite(profitLoss);
 
   return (
-    <div className="w-full max-w-lg rounded-xl border border-[#252e3a] bg-[#121821] p-5 shadow-2xl">
-      <div className="mb-5 flex items-center justify-between">
+    <div
+      className={`w-full min-w-0 overflow-hidden rounded-xl border ${borderColor} ${background} shadow-lg`}
+    >
+      {/* Result Header */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#252e3a] px-4 py-4 sm:px-5">
         <div>
-          <p className="text-sm text-[#8994a5]">Trade Summary</p>
-          <h2 className="mt-1 text-lg font-semibold text-white">Completed Trade</h2>
-        </div>
-
-        <div
-          className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold ${resultBackground} ${resultColor}`}
-        >
-          {isWin ? (
-            <CheckCircle2 size={17} />
-          ) : isLoss ? (
-            <XCircle size={17} />
-          ) : (
-            <Clock3 size={17} />
-          )}
-
-          {trade.result || 'PENDING'}
-        </div>
-      </div>
-
-      <div className={`mb-5 rounded-xl border p-4 ${resultBackground}`}>
-        <p className="text-sm text-[#8994a5]">
-          {isWin ? 'Profit earned' : isLoss ? 'Loss incurred' : 'Trade result'}
-        </p>
-
-        <div className={`mt-2 flex items-center gap-2 ${resultColor}`}>
-          {isWin ? <TrendingUp size={25} /> : isLoss ? <TrendingDown size={25} /> : null}
-
-          <span className="text-3xl font-bold">
-            {trade.profitLoss === null || trade.profitLoss === undefined
-              ? '—'
-              : `${profitLoss > 0 ? '+' : ''}${formatValue(profitLoss)} ${currency}`}
-          </span>
-        </div>
-      </div>
-
-      <div className="mb-5 grid grid-cols-2 gap-3">
-        <div className="rounded-lg bg-[#19212c] p-3">
-          <p className="text-xs text-[#8994a5]">Asset</p>
-          <p className="mt-1 font-semibold text-white">{trade.asset || '—'}</p>
-        </div>
-
-        <div className="rounded-lg bg-[#19212c] p-3">
-          <p className="text-xs text-[#8994a5]">Direction</p>
-          <p
-            className={`mt-1 flex items-center gap-1 font-semibold ${
-              String(trade.direction).toUpperCase() === 'BUY' ? 'text-[#16c784]' : 'text-[#ea3943]'
-            }`}
-          >
-            {String(trade.direction).toUpperCase() === 'BUY' ? (
-              <ArrowUpRight size={16} />
+          <div className="flex items-center gap-2">
+            {isWin ? (
+              <CheckCircle2 size={20} className={accent} />
+            ) : isLoss ? (
+              <XCircle size={20} className={accent} />
             ) : (
-              <ArrowDownRight size={16} />
+              <Clock3 size={20} className={accent} />
             )}
-            {trade.direction || '—'}
+
+            <h2 className="text-base font-bold text-white">Trade Completed</h2>
+          </div>
+
+          <p className="mt-1 text-xs text-[#8994a5]">
+            {trade.asset || 'Trading instrument'} · {trade.direction || '—'} · Demo settlement
           </p>
         </div>
 
-        <div className="rounded-lg bg-[#19212c] p-3">
+        <span className={`rounded-lg border px-4 py-2 text-sm font-bold ${borderColor} ${accent}`}>
+          {isWin ? 'WIN' : isLoss ? 'LOSS' : trade.result || 'PENDING'}
+        </span>
+      </div>
+
+      {/* Main Result */}
+      <div className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-3 sm:p-5">
+        <div className="rounded-lg border border-[#252e3a] bg-[#0b0e14]/60 p-4">
+          <p className="text-xs text-[#8994a5]">
+            {isWin ? 'Profit Earned' : isLoss ? 'Loss Incurred' : 'Profit / Loss'}
+          </p>
+
+          <div className={`mt-2 flex items-center gap-2 ${accent}`}>
+            {isWin ? <TrendingUp size={22} /> : isLoss ? <TrendingDown size={22} /> : null}
+
+            <span className="text-2xl font-bold">
+              {hasProfitLoss
+                ? `${profitLoss > 0 ? '+' : ''}${formatValue(profitLoss)} ${currency}`
+                : 'Not available'}
+            </span>
+          </div>
+        </div>
+
+        <div className="rounded-lg border border-[#252e3a] bg-[#0b0e14]/60 p-4">
           <p className="text-xs text-[#8994a5]">Investment</p>
-          <p className="mt-1 font-semibold text-white">
+          <p className="mt-2 text-2xl font-bold text-white">
             {formatValue(trade.amount)} {currency}
           </p>
         </div>
 
-        <div className="rounded-lg bg-[#19212c] p-3">
-          <p className="text-xs text-[#8994a5]">Payout</p>
-          <p className="mt-1 font-semibold text-white">
+        <div className="rounded-lg border border-[#252e3a] bg-[#0b0e14]/60 p-4">
+          <p className="text-xs text-[#8994a5]">Payout Rate</p>
+          <p className="mt-2 text-2xl font-bold text-white">
             {trade.payoutPercentage !== null && trade.payoutPercentage !== undefined
               ? `${formatValue(trade.payoutPercentage)}%`
               : '—'}
@@ -125,45 +120,75 @@ function TradeResult({ trade, onClose }) {
         </div>
       </div>
 
-      <div className="space-y-3 border-t border-[#252e3a] pt-4">
-        <div className="flex items-center justify-between gap-3 text-sm">
-          <span className="text-[#8994a5]">Entry Price</span>
-          <span className="font-medium text-white">{formatValue(trade.entryPrice)}</span>
+      {/* Trade Details */}
+      <div className="grid grid-cols-2 gap-4 border-t border-[#252e3a] px-4 py-4 sm:grid-cols-4 sm:px-5">
+        <div>
+          <p className="text-xs text-[#8994a5]">Asset</p>
+          <p className="mt-1 text-sm font-semibold text-white">{trade.asset || '—'}</p>
         </div>
 
-        <div className="flex items-center justify-between gap-3 text-sm">
-          <span className="text-[#8994a5]">Exit Price</span>
-          <span className="font-medium text-white">{formatValue(trade.exitPrice)}</span>
+        <div>
+          <p className="text-xs text-[#8994a5]">Direction</p>
+          <p
+            className={`mt-1 flex items-center gap-1 text-sm font-semibold ${
+              String(trade.direction).toUpperCase() === 'BUY' ? 'text-[#16c784]' : 'text-[#ea3943]'
+            }`}
+          >
+            {String(trade.direction).toUpperCase() === 'BUY' ? (
+              <ArrowUpRight size={15} />
+            ) : (
+              <ArrowDownRight size={15} />
+            )}
+            {trade.direction || '—'}
+          </p>
         </div>
 
-        <div className="flex items-center justify-between gap-3 text-sm">
-          <span className="text-[#8994a5]">Opened At</span>
-          <span className="text-right text-white">{formatDate(trade.openedAt)}</span>
+        <div>
+          <p className="text-xs text-[#8994a5]">Entry Price</p>
+          <p className="mt-1 text-sm font-semibold text-white">{formatValue(trade.entryPrice)}</p>
         </div>
 
-        <div className="flex items-center justify-between gap-3 text-sm">
-          <span className="text-[#8994a5]">Closed At</span>
-          <span className="text-right text-white">{formatDate(trade.closedAt)}</span>
-        </div>
-
-        <div className="flex items-center justify-between gap-3 text-sm">
-          <span className="flex items-center gap-2 text-[#8994a5]">
-            <Wallet size={15} />
-            Trade ID
-          </span>
-          <span className="max-w-[60%] truncate text-white">{trade.id || '—'}</span>
+        <div>
+          <p className="text-xs text-[#8994a5]">Exit Price</p>
+          <p className="mt-1 text-sm font-semibold text-white">{formatValue(trade.exitPrice)}</p>
         </div>
       </div>
 
-      {onClose && (
-        <button
-          type="button"
-          onClick={onClose}
-          className="mt-5 w-full rounded-lg bg-[#202a37] py-3 text-sm font-semibold text-white transition hover:bg-[#2b3746]"
-        >
-          Close
-        </button>
-      )}
+      {/* Timing and ID */}
+      <div className="grid grid-cols-1 gap-3 border-t border-[#252e3a] px-4 py-4 sm:grid-cols-3 sm:px-5">
+        <div>
+          <p className="text-xs text-[#8994a5]">Opened At</p>
+          <p className="mt-1 text-xs text-white">{formatDate(trade.openedAt)}</p>
+        </div>
+
+        <div>
+          <p className="text-xs text-[#8994a5]">Closed At</p>
+          <p className="mt-1 text-xs text-white">{formatDate(trade.closedAt)}</p>
+        </div>
+
+        <div>
+          <p className="flex items-center gap-1 text-xs text-[#8994a5]">
+            <Wallet size={13} />
+            Trade ID
+          </p>
+          <p className="mt-1 truncate text-xs text-white">{trade.id || '—'}</p>
+        </div>
+      </div>
+
+      {/* Footer */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#252e3a] px-4 py-3 sm:px-5">
+        <p className="text-xs text-[#8994a5]">This is a simulated demo trading result.</p>
+
+        {onClose && (
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-lg bg-[#202a37] px-5 py-2 text-xs font-semibold text-white transition hover:bg-[#2b3746]"
+          >
+            Dismiss Result
+          </button>
+        )}
+      </div>
     </div>
   );
 }

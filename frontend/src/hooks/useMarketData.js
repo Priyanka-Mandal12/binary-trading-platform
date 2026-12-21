@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import marketService from '../services/marketService';
+import demoMarketService from '../services/demoMarketService';
 
 function useMarketData(asset, timeframe) {
   const [candles, setCandles] = useState([]);
@@ -13,18 +13,19 @@ function useMarketData(asset, timeframe) {
     setError(null);
 
     try {
-      const response = await marketService.getCandles({
+      const response = await demoMarketService.getCandles({
         asset,
         timeframe,
       });
 
       if (!Array.isArray(response?.candles)) {
-        throw new Error('Invalid candle data received from the API.');
+        throw new Error('Invalid demo candle data.');
       }
 
       setCandles(response.candles);
     } catch (err) {
-      setError(err.response?.data?.message || err.message || 'Unable to load market data.');
+      setError(err.message || 'Unable to load demo market data.');
+      setCandles([]);
     } finally {
       setLoading(false);
     }

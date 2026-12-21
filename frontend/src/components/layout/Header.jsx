@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import { useDispatch, useSelector } from 'react-redux';
 
 import {
   Activity,
@@ -13,14 +14,35 @@ import {
   X,
 } from 'lucide-react';
 
+import { logoutUser } from '../../store/slices/authSlice';
+
 function Header() {
   const [profileOpen, setProfileOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+
+  const dispatch = useDispatch();
+  const navigate = useNavigate();
+
+  const { user, isAuthenticated, loading } = useSelector((state) => state.auth);
+
+  const logoutLoading = loading.logout;
 
   const closeMenus = () => {
     setProfileOpen(false);
     setNotificationsOpen(false);
   };
+
+  const handleLogout = async () => {
+    try {
+      await dispatch(logoutUser()).unwrap();
+      closeMenus();
+      navigate('/login', { replace: true });
+    } catch (error) {
+      console.error('Logout failed:', error);
+    }
+  };
+
+  const displayName = user?.fullName || user?.name || user?.email || 'My Account';
 
   return (
     <header className="sticky top-0 z-50 h-16 border-b border-[#252e3a] bg-[#10151e]">
@@ -68,6 +90,8 @@ function Header() {
             <button
               type="button"
               title="Notifications"
+              aria-label="Notifications"
+              aria-expanded={notificationsOpen}
               onClick={() => {
                 setNotificationsOpen(!notificationsOpen);
                 setProfileOpen(false);
@@ -86,6 +110,7 @@ function Header() {
                     type="button"
                     onClick={() => setNotificationsOpen(false)}
                     className="text-gray-500 hover:text-white"
+                    aria-label="Close notifications"
                   >
                     <X size={16} />
                   </button>
@@ -102,57 +127,89 @@ function Header() {
           <div className="relative">
             <button
               type="button"
+              aria-expanded={profileOpen}
               onClick={() => {
                 setProfileOpen(!profileOpen);
                 setNotificationsOpen(false);
               }}
-              className="flex items-center gap-2 rounded-lg border border-[#293442] bg-[#171f2a] px-2.5 py-2 transition hover:bg-[#202a37]"
+              className="flex max-w-[190px] items-center gap-2 rounded-lg border border-[#293442] bg-[#171f2a] px-2.5 py-2 transition hover:bg-[#202a37]"
             >
-              <div className="flex h-7 w-7 items-center justify-center rounded-full bg-blue-600/20">
+              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-blue-600/20">
                 <UserRound size={16} className="text-blue-400" />
               </div>
 
-              <span className="hidden text-xs font-medium text-gray-200 sm:block">Account</span>
+              <span className="hidden truncate text-xs font-medium text-gray-200 sm:block">
+                {isAuthenticated ? displayName : 'Account'}
+              </span>
 
               <ChevronDown
                 size={14}
-                className={`text-gray-400 transition-transform ${profileOpen ? 'rotate-180' : ''}`}
+                className={`shrink-0 text-gray-400 transition-transform ${
+                  profileOpen ? 'rotate-180' : ''
+                }`}
               />
             </button>
 
             {profileOpen && (
-              <div className="absolute right-0 top-12 z-50 w-52 overflow-hidden rounded-xl border border-[#293442] bg-[#151d28] py-2 shadow-2xl">
+              <div className="absolute right-0 top-12 z-50 w-56 overflow-hidden rounded-xl border border-[#293442] bg-[#151d28] py-2 shadow-2xl">
+                {/* ACCOUNT INFORMATION */}
                 <div className="border-b border-[#293442] px-4 py-3">
-                  <p className="text-sm font-semibold text-white">My Account</p>
-                  <p className="mt-1 text-xs text-gray-500">Account access and settings</p>
+                  <p className="truncate text-sm font-semibold text-white">
+                    {isAuthenticated ? displayName : 'My Account'}
+                  </p>
+
+                  <p className="mt-1 text-xs text-gray-500">
+                    {isAuthenticated ? 'Signed in' : 'Account access and settings'}
+                  </p>
                 </div>
 
-                <Link
-                  to="/login"
-                  onClick={closeMenus}
-                  className="flex items-center gap-3 px-4 py-3 text-sm text-gray-300 transition hover:bg-[#202a37] hover:text-white"
-                >
-                  <LogIn size={16} />
-                  Login
-                </Link>
+                {/* LOGGED OUT */}
+                {!isAuthenticated && (
+                  <>
+                    <Link
+                      to="/login"
+                      onClick={closeMenus}
+                      className="flex items-center gap-3 px-4 py-3 text-sm text-gray-300 transition hover:bg-[#202a37] hover:text-white"
+                    >
+                      <LogIn size={16} />
+                      Login
+                    </Link>
 
-                <Link
-                  to="/register"
-                  onClick={closeMenus}
-                  className="flex items-center gap-3 px-4 py-3 text-sm text-gray-300 transition hover:bg-[#202a37] hover:text-white"
-                >
-                  <UserRound size={16} />
-                  Create Account
-                </Link>
+                    <Link
+                      to="/register"
+                      onClick={closeMenus}
+                      className="flex items-center gap-3 px-4 py-3 text-sm text-gray-300 transition hover:bg-[#202a37] hover:text-white"
+                    >
+                      <UserRound size={16} />
+                      Create Account
+                    </Link>
+                  </>
+                )}
 
-                <Link
-                  to="/history"
-                  onClick={closeMenus}
-                  className="flex items-center gap-3 px-4 py-3 text-sm text-gray-300 transition hover:bg-[#202a37] hover:text-white"
-                >
-                  <LogOut size={16} />
-                  Trade History
-                </Link>
+                {/* LOGGED IN */}
+                {isAuthenticated && (
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    disabled={logoutLoading}
+                    className="flex w-full items-center gap-3 px-4 py-3 text-sm text-red-400 transition hover:bg-red-500/10 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <LogOut size={16} />
+                    {logoutLoading ? 'Logging out...' : 'Logout'}
+                  </button>
+                )}
+
+                {/* TRADE HISTORY */}
+                <div className="border-t border-[#293442]">
+                  <Link
+                    to="/history"
+                    onClick={closeMenus}
+                    className="flex items-center gap-3 px-4 py-3 text-sm text-gray-300 transition hover:bg-[#202a37] hover:text-white"
+                  >
+                    <Activity size={16} />
+                    Trade History
+                  </Link>
+                </div>
               </div>
             )}
           </div>

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useDispatch, useSelector } from 'react-redux';
 import {
   Eye,
   EyeOff,
@@ -12,7 +13,13 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 
+import { registerUser, clearAuthError } from '../../store/slices/authSlice';
+
 function RegisterPage() {
+  const dispatch = useDispatch();
+  const loading = useSelector((state) => state.auth.loading.register);
+  const error = useSelector((state) => state.auth.error);
+
   const [formData, setFormData] = useState({
     fullName: '',
     email: '',
@@ -24,7 +31,7 @@ function RegisterPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
-  const [error, setError] = useState('');
+  const [successMessage, setSuccessMessage] = useState('');
 
   const updateField = (event) => {
     const { name, value } = event.target;
@@ -33,46 +40,57 @@ function RegisterPage() {
       ...previous,
       [name]: value,
     }));
+
+    dispatch(clearAuthError());
+    setSuccessMessage('');
   };
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
-    setError('');
+
+    dispatch(clearAuthError());
+    setSuccessMessage('');
 
     const { fullName, email, phone, password, confirmPassword } = formData;
 
     if (!fullName.trim() || !email.trim() || !phone.trim() || !password || !confirmPassword) {
-      setError('Please complete all required fields.');
       return;
     }
 
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      setError('Please enter a valid email address.');
       return;
     }
 
     if (!/^\+?[0-9\s()-]{7,20}$/.test(phone)) {
-      setError('Please enter a valid phone number.');
       return;
     }
 
-    if (password.length < 8) {
-      setError('Password must contain at least 8 characters.');
+    if (password.length < 8 || password !== confirmPassword || !acceptedTerms) {
       return;
     }
 
-    if (password !== confirmPassword) {
-      setError('Passwords do not match.');
-      return;
-    }
+    try {
+      await dispatch(
+        registerUser({
+          fullName: fullName.trim(),
+          email: email.trim(),
+          phone: phone.trim(),
+          password,
+        })
+      ).unwrap();
 
-    if (!acceptedTerms) {
-      setError('Please accept the Terms and Conditions.');
-      return;
+      setSuccessMessage('Registration successful. You can now sign in.');
+      setFormData({
+        fullName: '',
+        email: '',
+        phone: '',
+        password: '',
+        confirmPassword: '',
+      });
+      setAcceptedTerms(false);
+    } catch {
+      // The Redux auth state provides the API error message.
     }
-
-    // Registration API will be connected here.
-    setError('Registration service is not connected yet.');
   };
 
   const inputClass =
@@ -90,7 +108,6 @@ function RegisterPage() {
             <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-500 text-white">
               <TrendingUp size={23} />
             </div>
-
             <span className="text-xl font-bold tracking-wider">TRADEX</span>
           </div>
 
@@ -123,9 +140,7 @@ function RegisterPage() {
               </div>
 
               <p className="mb-2 text-sm font-medium text-blue-400">Join TRADEX</p>
-
               <h2 className="text-3xl font-bold tracking-tight">Create Account</h2>
-
               <p className="mt-2 text-sm text-[#8994a5]">Enter your details to get started.</p>
             </div>
 
@@ -138,18 +153,17 @@ function RegisterPage() {
                 >
                   Full Name
                 </label>
-
                 <div className="relative">
                   <UserRound
                     size={16}
                     className="absolute left-4 top-1/2 -translate-y-1/2 text-[#778395]"
                   />
-
                   <input
                     id="fullName"
                     name="fullName"
                     type="text"
                     autoComplete="name"
+                    required
                     value={formData.fullName}
                     onChange={updateField}
                     placeholder="Enter your full name"
@@ -166,18 +180,17 @@ function RegisterPage() {
                 >
                   Email Address
                 </label>
-
                 <div className="relative">
                   <Mail
                     size={16}
                     className="absolute left-4 top-1/2 -translate-y-1/2 text-[#778395]"
                   />
-
                   <input
                     id="register-email"
                     name="email"
                     type="email"
                     autoComplete="email"
+                    required
                     value={formData.email}
                     onChange={updateField}
                     placeholder="Enter your email"
@@ -194,18 +207,17 @@ function RegisterPage() {
                 >
                   Phone Number
                 </label>
-
                 <div className="relative">
                   <Phone
                     size={16}
                     className="absolute left-4 top-1/2 -translate-y-1/2 text-[#778395]"
                   />
-
                   <input
                     id="register-phone"
                     name="phone"
                     type="tel"
                     autoComplete="tel"
+                    required
                     value={formData.phone}
                     onChange={updateField}
                     placeholder="Enter your phone number"
@@ -222,24 +234,23 @@ function RegisterPage() {
                 >
                   Password
                 </label>
-
                 <div className="relative">
                   <LockKeyhole
                     size={16}
                     className="absolute left-4 top-1/2 -translate-y-1/2 text-[#778395]"
                   />
-
                   <input
                     id="register-password"
                     name="password"
                     type={showPassword ? 'text' : 'password'}
                     autoComplete="new-password"
+                    required
+                    minLength={8}
                     value={formData.password}
                     onChange={updateField}
                     placeholder="Minimum 8 characters"
                     className={`${inputClass} pr-12`}
                   />
-
                   <button
                     type="button"
                     onClick={() => setShowPassword((previous) => !previous)}
@@ -259,24 +270,22 @@ function RegisterPage() {
                 >
                   Confirm Password
                 </label>
-
                 <div className="relative">
                   <LockKeyhole
                     size={16}
                     className="absolute left-4 top-1/2 -translate-y-1/2 text-[#778395]"
                   />
-
                   <input
                     id="confirmPassword"
                     name="confirmPassword"
                     type={showConfirmPassword ? 'text' : 'password'}
                     autoComplete="new-password"
+                    required
                     value={formData.confirmPassword}
                     onChange={updateField}
                     placeholder="Re-enter your password"
                     className={`${inputClass} pr-12`}
                   />
-
                   <button
                     type="button"
                     onClick={() => setShowConfirmPassword((previous) => !previous)}
@@ -296,7 +305,6 @@ function RegisterPage() {
                   onChange={(event) => setAcceptedTerms(event.target.checked)}
                   className="mt-1 h-4 w-4 shrink-0 accent-blue-500"
                 />
-
                 <span>
                   I agree to the{' '}
                   <Link to="/terms" className="text-blue-400 hover:text-blue-300">
@@ -310,7 +318,7 @@ function RegisterPage() {
                 </span>
               </label>
 
-              {/* Error */}
+              {/* API Error */}
               {error && (
                 <div
                   role="alert"
@@ -320,17 +328,30 @@ function RegisterPage() {
                 </div>
               )}
 
+              {/* Success */}
+              {successMessage && (
+                <div
+                  role="status"
+                  className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2.5 text-xs text-emerald-400"
+                >
+                  {successMessage}{' '}
+                  <Link to="/login" className="font-semibold underline">
+                    Sign in
+                  </Link>
+                </div>
+              )}
+
               {/* Submit */}
               <button
                 type="submit"
-                className="flex w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-3.5 text-sm font-semibold text-white transition hover:bg-blue-500"
+                disabled={loading}
+                className="flex w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-3.5 text-sm font-semibold text-white transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-60"
               >
-                Create Account
-                <ArrowRight size={17} />
+                {loading ? 'Creating Account...' : 'Create Account'}
+                {!loading && <ArrowRight size={17} />}
               </button>
             </form>
 
-            {/* Login Link */}
             <p className="mt-6 text-center text-sm text-[#8994a5]">
               Already have an account?{' '}
               <Link to="/login" className="font-semibold text-blue-400 hover:text-blue-300">

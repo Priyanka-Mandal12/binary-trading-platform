@@ -1,39 +1,25 @@
-import { useCallback, useEffect, useState } from 'react';
-import tradeService from '../services/tradeService';
+﻿import { useEffect } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
+import { fetchOpenTrades } from '../store/slices/tradingSlice';
 
 function useOpenTrades() {
-  const [trades, setTrades] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(null);
+  const dispatch = useDispatch();
 
-  const fetchOpenTrades = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-
-    try {
-      const response = await tradeService.getOpenTrades();
-
-      if (!Array.isArray(response?.trades)) {
-        throw new Error('Invalid open trades data received from the API.');
-      }
-
-      setTrades(response.trades);
-    } catch (err) {
-      setError(err.response?.data?.message || err.message || 'Unable to load open trades.');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const {
+    remoteOpenTrades,
+    openTradesLoading,
+    openTradesError,
+  } = useSelector((state) => state.trading);
 
   useEffect(() => {
-    fetchOpenTrades();
-  }, [fetchOpenTrades]);
+    dispatch(fetchOpenTrades());
+  }, [dispatch]);
 
   return {
-    trades,
-    loading,
-    error,
-    refreshTrades: fetchOpenTrades,
+    trades: remoteOpenTrades,
+    loading: openTradesLoading,
+    error: openTradesError,
+    refreshTrades: () => dispatch(fetchOpenTrades()),
   };
 }
 

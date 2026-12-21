@@ -1,28 +1,38 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useDispatch, useSelector } from 'react-redux';
 import { Mail, ArrowLeft, ArrowRight, LockKeyhole, TrendingUp } from 'lucide-react';
 
+import { requestPasswordReset, clearAuthError } from '../../store/slices/authSlice';
+
 function ForgotPasswordPage() {
+  const dispatch = useDispatch();
+  const loading = useSelector((state) => state.auth.loading.forgotPassword);
+  const error = useSelector((state) => state.auth.error);
+
   const [email, setEmail] = useState('');
-  const [error, setError] = useState('');
   const [submitted, setSubmitted] = useState(false);
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
-    setError('');
 
-    if (!email.trim()) {
-      setError('Please enter your email address.');
+    dispatch(clearAuthError());
+    setSubmitted(false);
+
+    const trimmedEmail = email.trim();
+
+    if (!trimmedEmail) return;
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
       return;
     }
 
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      setError('Please enter a valid email address.');
-      return;
+    try {
+      await dispatch(requestPasswordReset(trimmedEmail)).unwrap();
+      setSubmitted(true);
+    } catch {
+      // The Redux auth state provides the API error message.
     }
-
-    // Password recovery API will be connected here.
-    setError('Password recovery service is not connected yet.');
   };
 
   return (
@@ -83,7 +93,10 @@ function ForgotPasswordPage() {
                   type="email"
                   autoComplete="email"
                   value={email}
-                  onChange={(event) => setEmail(event.target.value)}
+                  onChange={(event) => {
+                    setEmail(event.target.value);
+                    dispatch(clearAuthError());
+                  }}
                   placeholder="Enter your registered email"
                   className="w-full rounded-lg border border-[#303b49] bg-[#19212c] py-3 pl-11 pr-4 text-sm text-white placeholder:text-[#778395] outline-none transition focus:border-[#3b82f6]"
                   required
@@ -102,10 +115,11 @@ function ForgotPasswordPage() {
 
             <button
               type="submit"
-              className="flex w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-3.5 text-sm font-semibold text-white transition hover:bg-blue-500"
+              disabled={loading}
+              className="flex w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-3.5 text-sm font-semibold text-white transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              Send Recovery Request
-              <ArrowRight size={17} />
+              {loading ? 'Sending Request...' : 'Send Recovery Request'}
+              {!loading && <ArrowRight size={17} />}
             </button>
           </form>
         )}

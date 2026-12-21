@@ -1,47 +1,35 @@
-import { useCallback, useState } from 'react';
-import tradeService from '../services/tradeService';
+﻿import { useCallback } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
+import {
+  executeTradeRequest,
+  clearTradeResult as clearTradeResultAction,
+} from '../store/slices/tradingSlice';
 
 function useTradeExecution() {
-  const [submitting, setSubmitting] = useState(false);
-  const [tradeResult, setTradeResult] = useState(null);
-  const [error, setError] = useState(null);
+  const dispatch = useDispatch();
 
-  const executeTrade = useCallback(
-    async (tradeDetails) => {
-      if (submitting) return null;
+  const {
+    executionLoading,
+    tradeResult,
+    executionError,
+  } = useSelector((state) => state.trading);
 
-      setSubmitting(true);
-      setError(null);
-      setTradeResult(null);
+  const executeTrade = useCallback(async (tradeDetails) => {
+    try {
+      return await dispatch(executeTradeRequest(tradeDetails)).unwrap();
+    } catch {
+      return null;
+    }
+  }, [dispatch]);
 
-      try {
-        const response = await tradeService.createTrade(tradeDetails);
-
-        setTradeResult(response.trade ?? response);
-
-        return response;
-      } catch (err) {
-        const message =
-          err.response?.data?.message || err.message || 'Unable to submit trade request.';
-
-        setError(message);
-        return null;
-      } finally {
-        setSubmitting(false);
-      }
-    },
-    [submitting]
-  );
-
-  const clearTradeResult = () => {
-    setTradeResult(null);
-    setError(null);
-  };
+  const clearTradeResult = useCallback(() => {
+    dispatch(clearTradeResultAction());
+  }, [dispatch]);
 
   return {
-    submitting,
+    submitting: executionLoading,
     tradeResult,
-    error,
+    error: executionError,
     executeTrade,
     clearTradeResult,
   };

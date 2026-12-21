@@ -1,5 +1,8 @@
 import { useState } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
 import { AlertCircle, ShieldCheck } from 'lucide-react';
+
+import { setInvestmentAmount, setTradeDuration } from '../../store/slices/tradingSlice';
 
 import AssetSelector from './AssetSelector';
 import InvestmentInput from './InvestmentInput';
@@ -19,8 +22,11 @@ function TradeForm({
   onAssetChange,
   onTradeIntent,
 }) {
-  const [amount, setAmount] = useState('');
-  const [duration, setDuration] = useState(180);
+  const dispatch = useDispatch();
+
+  const amount = useSelector((state) => state.trading.investmentAmount);
+  const duration = useSelector((state) => state.trading.tradeDuration);
+
   const [error, setError] = useState('');
 
   const handleTrade = (direction) => {
@@ -81,7 +87,7 @@ function TradeForm({
       <InvestmentInput
         amount={amount}
         onAmountChange={(value) => {
-          setAmount(value);
+          dispatch(setInvestmentAmount(value));
           setError('');
         }}
         minAmount={minAmount}
@@ -89,7 +95,10 @@ function TradeForm({
         currency={currency}
       />
 
-      <TradeDuration duration={duration} onDurationChange={setDuration} />
+      <TradeDuration
+        duration={duration}
+        onDurationChange={(value) => dispatch(setTradeDuration(value))}
+      />
 
       <PayoutDisplay amount={amount} payoutPercentage={payoutPercentage} currency={currency} />
 

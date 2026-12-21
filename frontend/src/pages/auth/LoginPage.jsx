@@ -1,31 +1,45 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import { useDispatch, useSelector } from 'react-redux';
 import { Eye, EyeOff, LockKeyhole, Mail, TrendingUp, ArrowRight, ShieldCheck } from 'lucide-react';
 
+import { loginUser, clearAuthError } from '../../store/slices/authSlice';
+
 function LoginPage() {
+  const dispatch = useDispatch();
+  const navigate = useNavigate();
+
+  const loading = useSelector((state) => state.auth.loading.login);
+  const error = useSelector((state) => state.auth.error);
+
   const [showPassword, setShowPassword] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [rememberMe, setRememberMe] = useState(false);
-  const [error, setError] = useState('');
-  const [loading, setLoading] = useState(false);
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
-    setError('');
+    dispatch(clearAuthError());
 
     if (!email.trim() || !password) {
-      setError('Please enter your email and password.');
       return;
     }
 
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      setError('Please enter a valid email address.');
       return;
     }
 
-    // Authentication API will be connected here.
-    setError('Authentication service is not connected yet.');
+    try {
+      await dispatch(
+        loginUser({
+          email: email.trim(),
+          password,
+        })
+      ).unwrap();
+
+      navigate('/dashboard', { replace: true });
+    } catch {
+      // Redux stores and displays the authentication error.
+    }
   };
 
   const inputClass =
@@ -105,7 +119,10 @@ function LoginPage() {
                     type="email"
                     autoComplete="email"
                     value={email}
-                    onChange={(event) => setEmail(event.target.value)}
+                    onChange={(event) => {
+                      setEmail(event.target.value);
+                      dispatch(clearAuthError());
+                    }}
                     placeholder="Enter your email"
                     className={inputClass}
                     required
@@ -133,7 +150,10 @@ function LoginPage() {
                     type={showPassword ? 'text' : 'password'}
                     autoComplete="current-password"
                     value={password}
-                    onChange={(event) => setPassword(event.target.value)}
+                    onChange={(event) => {
+                      setPassword(event.target.value);
+                      dispatch(clearAuthError());
+                    }}
                     placeholder="Enter your password"
                     className={`${inputClass} pr-12`}
                     required
@@ -150,18 +170,7 @@ function LoginPage() {
                 </div>
               </div>
 
-              {/* Remember and Forgot Password */}
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <label className="flex cursor-pointer items-center gap-2 text-xs text-[#a0aaba]">
-                  <input
-                    type="checkbox"
-                    checked={rememberMe}
-                    onChange={(event) => setRememberMe(event.target.checked)}
-                    className="h-4 w-4 accent-blue-500"
-                  />
-                  Remember me
-                </label>
-
+              <div className="flex justify-end">
                 <Link
                   to="/forgot-password"
                   className="text-xs font-medium text-blue-400 transition hover:text-blue-300"
@@ -170,7 +179,7 @@ function LoginPage() {
                 </Link>
               </div>
 
-              {/* Error Message */}
+              {/* Redux Authentication Error */}
               {error && (
                 <div
                   role="alert"
@@ -184,14 +193,13 @@ function LoginPage() {
               <button
                 type="submit"
                 disabled={loading}
-                className="flex w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-3.5 text-sm font-semibold text-white transition hover:bg-blue-500 disabled:opacity-60"
+                className="flex w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-3.5 text-sm font-semibold text-white transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-60"
               >
-                Sign In
-                <ArrowRight size={17} />
+                {loading ? 'Signing In...' : 'Sign In'}
+                {!loading && <ArrowRight size={17} />}
               </button>
             </form>
 
-            {/* Register Link */}
             <p className="mt-8 text-center text-sm text-[#8994a5]">
               Don't have an account?{' '}
               <Link

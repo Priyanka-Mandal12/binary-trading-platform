@@ -1,18 +1,40 @@
-import { configureStore } from '@reduxjs/toolkit';
+﻿import { configureStore } from '@reduxjs/toolkit';
+
 import tradingReducer from './slices/tradingSlice';
+import authReducer from './slices/authSlice';
+import accountReducer from './slices/accountSlice';
+import marketReducer from './slices/marketSlice';
+import historyReducer from './slices/historySlice';
 
 const store = configureStore({
   reducer: {
     trading: tradingReducer,
+    auth: authReducer,
+    account: accountReducer,
+    market: marketReducer,
+    history: historyReducer,
   },
 });
 
-// Persist trading data using the existing Local Storage key.
 store.subscribe(() => {
   try {
+    if (typeof window === 'undefined') return;
+
     const { trading } = store.getState();
 
-    localStorage.setItem('binary-trading-demo-state', JSON.stringify(trading));
+    const demoTradingData = {
+      selectedAsset: trading.selectedAsset,
+      selectedTimeframe: trading.selectedTimeframe,
+      investmentAmount: trading.investmentAmount,
+      tradeDuration: trading.tradeDuration,
+      openTrades: trading.openTrades,
+      completedTrades: trading.completedTrades,
+    };
+
+    window.localStorage.setItem(
+      'binary-trading-demo-state',
+      JSON.stringify(demoTradingData)
+    );
   } catch (error) {
     console.error('Could not save trading data:', error);
   }

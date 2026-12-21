@@ -1,55 +1,38 @@
-import { useCallback, useEffect, useState } from 'react';
-import tradeService from '../services/tradeService';
+﻿import { useCallback, useEffect } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
+import {
+  fetchTradeHistory,
+  setHistoryFilters,
+} from '../store/slices/historySlice';
 
 function useTradeHistory(initialFilters = {}) {
-  const [trades, setTrades] = useState([]);
-  const [statistics, setStatistics] = useState({});
-  const [pagination, setPagination] = useState({
-    currentPage: 1,
-    totalPages: 1,
-    totalTrades: 0,
-  });
-
-  const [filters, setFilters] = useState(initialFilters);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(null);
-
-  const fetchTradeHistory = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-
-    try {
-      const response = await tradeService.getTradeHistory(filters);
-
-      if (!Array.isArray(response?.trades)) {
-        throw new Error('Invalid trade history data received from the API.');
-      }
-
-      setTrades(response.trades);
-      setStatistics(response.statistics || {});
-
-      setPagination({
-        currentPage: response.pagination?.currentPage || 1,
-        totalPages: response.pagination?.totalPages || 1,
-        totalTrades: response.pagination?.totalTrades || 0,
-      });
-    } catch (err) {
-      setError(err.response?.data?.message || err.message || 'Unable to load trade history.');
-    } finally {
-      setLoading(false);
-    }
-  }, [filters]);
+  const dispatch = useDispatch();
+  const {
+    trades,
+    statistics,
+    pagination,
+    filters,
+    loading,
+    error,
+  } = useSelector((state) => state.history);
 
   useEffect(() => {
-    fetchTradeHistory();
-  }, [fetchTradeHistory]);
+    if (Object.keys(filters).length === 0 && Object.keys(initialFilters).length > 0) {
+      dispatch(setHistoryFilters(initialFilters));
+    }
+  }, [dispatch, filters, initialFilters]);
 
-  const updateFilters = (newFilters) => {
-    setFilters((previousFilters) => ({
-      ...previousFilters,
-      ...newFilters,
-    }));
-  };
+  const fetchHistory = useCallback(() => {
+    return dispatch(fetchTradeHistory(filters));
+  }, [dispatch, filters]);
+
+  useEffect(() => {
+    fetchHistory();
+  }, [fetchHistory]);
+
+  const updateFilters = useCallback((newFilters) => {
+    dispatch(setHistoryFilters(newFilters));
+  }, [dispatch]);
 
   return {
     trades,
@@ -59,7 +42,7 @@ function useTradeHistory(initialFilters = {}) {
     loading,
     error,
     updateFilters,
-    refreshHistory: fetchTradeHistory,
+    refreshHistory: fetchHistory,
   };
 }
 

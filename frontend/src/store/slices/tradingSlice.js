@@ -1,11 +1,13 @@
-import { createSlice } from '@reduxjs/toolkit';
+﻿import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
+import tradeService from '../../services/tradeService';
 
 const STORAGE_KEY = 'binary-trading-demo-state';
 
 function loadTradingData() {
   try {
-    const savedData = localStorage.getItem(STORAGE_KEY);
+    if (typeof window === 'undefined') return null;
 
+    const savedData = window.localStorage.getItem(STORAGE_KEY);
     if (!savedData) return null;
 
     const parsedData = JSON.parse(savedData);
@@ -26,6 +28,38 @@ function loadTradingData() {
 
 const initialData = loadTradingData();
 
+export const fetchOpenTrades = createAsyncThunk(
+  'trading/fetchOpenTrades',
+  async (_, { rejectWithValue }) => {
+    try {
+      const response = await tradeService.getOpenTrades();
+
+      if (!Array.isArray(response?.trades)) {
+        throw new Error('Invalid open trades data received.');
+      }
+
+      return response.trades;
+    } catch (error) {
+      return rejectWithValue(
+        error.response?.data?.message || error.message || 'Unable to load open trades.'
+      );
+    }
+  }
+);
+
+export const executeTradeRequest = createAsyncThunk(
+  'trading/executeTrade',
+  async (tradeDetails, { rejectWithValue }) => {
+    try {
+      return await tradeService.createTrade(tradeDetails);
+    } catch (error) {
+      return rejectWithValue(
+        error.response?.data?.message || error.message || 'Unable to submit trade request.'
+      );
+    }
+  }
+);
+
 const initialState = {
   selectedAsset: initialData?.selectedAsset || 'EUR/USD',
   selectedTimeframe: initialData?.selectedTimeframe || '1m',
@@ -33,6 +67,14 @@ const initialState = {
   tradeDuration: initialData?.tradeDuration || 180,
   openTrades: initialData?.openTrades || [],
   completedTrades: initialData?.completedTrades || [],
+
+  remoteOpenTrades: [],
+  openTradesLoading: false,
+  openTradesError: null,
+
+  executionLoading: false,
+  tradeResult: null,
+  executionError: null,
 };
 
 const tradingSlice = createSlice({
@@ -60,7 +102,6 @@ const tradingSlice = createSlice({
       reducer: (state, action) => {
         state.openTrades.push(action.payload);
       },
-
       prepare: (tradeDetails) => ({
         payload: {
           ...tradeDetails,
@@ -75,7 +116,6 @@ const tradingSlice = createSlice({
     settleDemoTrade: {
       reducer: (state, action) => {
         const { tradeId, settlement } = action.payload;
-
         const trade = state.openTrades.find((item) => item.id === tradeId);
 
         if (!trade) return;
@@ -84,18 +124,56 @@ const tradingSlice = createSlice({
           ...trade,
           ...settlement,
           status: 'COMPLETED',
-          closedAt: settlement.closedAt || new Date().toISOString(),
+          closedAt: settlement.closedAt,
         };
 
         state.openTrades = state.openTrades.filter((item) => item.id !== tradeId);
-
         state.completedTrades.unshift(completedTrade);
       },
-
       prepare: (tradeId, settlement = {}) => ({
-        payload: { tradeId, settlement },
+        payload: {
+          tradeId,
+          settlement: {
+            ...settlement,
+            closedAt: settlement.closedAt || new Date().toISOString(),
+          },
+        },
       }),
     },
+
+    clearTradeResult: (state) => {
+      state.tradeResult = null;
+      state.executionError = null;
+    },
+  },
+
+  extraReducers: (builder) => {
+    builder
+      .addCase(fetchOpenTrades.pending, (state) => {
+        state.openTradesLoading = true;
+        state.openTradesError = null;
+      })
+      .addCase(fetchOpenTrades.fulfilled, (state, action) => {
+        state.openTradesLoading = false;
+        state.remoteOpenTrades = action.payload;
+      })
+      .addCase(fetchOpenTrades.rejected, (state, action) => {
+        state.openTradesLoading = false;
+        state.openTradesError = action.payload || 'Unable to load open trades.';
+      })
+      .addCase(executeTradeRequest.pending, (state) => {
+        state.executionLoading = true;
+        state.executionError = null;
+        state.tradeResult = null;
+      })
+      .addCase(executeTradeRequest.fulfilled, (state, action) => {
+        state.executionLoading = false;
+        state.tradeResult = action.payload?.trade ?? action.payload;
+      })
+      .addCase(executeTradeRequest.rejected, (state, action) => {
+        state.executionLoading = false;
+        state.executionError = action.payload || 'Unable to submit trade request.';
+      });
   },
 });
 
@@ -106,6 +184,7 @@ export const {
   setTradeDuration,
   addDemoTrade,
   settleDemoTrade,
+  clearTradeResult,
 } = tradingSlice.actions;
 
 export const selectTradeMarkers = (state) =>

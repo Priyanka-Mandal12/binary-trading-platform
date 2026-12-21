@@ -3,7 +3,6 @@ import { Activity, ChevronDown, ChevronUp } from 'lucide-react';
 
 import TradeForm from './TradeForm';
 import OpenTrades from './OpenTrades';
-import TradeResult from './TradeResult';
 
 function TradingPanel({
   balance,
@@ -21,26 +20,7 @@ function TradingPanel({
   onTradeExpire,
   showOpenTrades = true,
 }) {
-  const [selectedResult, setSelectedResult] = useState(null);
   const [showTrades, setShowTrades] = useState(true);
-
-  const handleTradeSelect = (trade) => {
-    onTradeSelect?.(trade);
-
-    if (trade?.result) {
-      setSelectedResult(trade);
-    }
-  };
-
-  const handleTradeExpire = (tradeId) => {
-    const completedTrade = onTradeExpire?.(tradeId);
-
-    if (completedTrade?.result) {
-      setSelectedResult(completedTrade);
-    }
-
-    return completedTrade;
-  };
 
   return (
     <aside className="flex h-full min-h-[500px] w-full flex-col gap-4 rounded-xl border border-[#252e3a] bg-[#0f141d] p-3 sm:p-4">
@@ -97,18 +77,12 @@ function TradingPanel({
               <OpenTrades
                 trades={openTrades}
                 loading={tradesLoading}
-                onTradeSelect={handleTradeSelect}
-                onTradeExpire={handleTradeExpire}
+                onTradeSelect={onTradeSelect}
+                onTradeExpire={onTradeExpire}
               />
             </div>
           )}
         </section>
-      )}
-
-      {selectedResult && (
-        <div className="min-w-0">
-          <TradeResult trade={selectedResult} onClose={() => setSelectedResult(null)} />
-        </div>
       )}
 
       {!onTradeIntent && (

@@ -1,45 +1,32 @@
-import { useCallback, useEffect, useState } from 'react';
-import demoMarketService from '../services/demoMarketService';
+﻿import { useCallback, useEffect } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
+import { fetchMarketCandles } from '../store/slices/marketSlice';
 
 function useMarketData(asset, timeframe) {
-  const [candles, setCandles] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(null);
+  const dispatch = useDispatch();
+  const { candles, candlesLoading, candlesError, selectedMarket } = useSelector(
+    (state) => state.market
+  );
 
-  const fetchCandles = useCallback(async () => {
-    if (!asset || !timeframe) return;
-
-    setLoading(true);
-    setError(null);
-
-    try {
-      const response = await demoMarketService.getCandles({
-        asset,
-        timeframe,
-      });
-
-      if (!Array.isArray(response?.candles)) {
-        throw new Error('Invalid demo candle data.');
-      }
-
-      setCandles(response.candles);
-    } catch (err) {
-      setError(err.message || 'Unable to load demo market data.');
-      setCandles([]);
-    } finally {
-      setLoading(false);
+  const refreshCandles = useCallback(() => {
+    if (asset && timeframe) {
+      return dispatch(fetchMarketCandles({ asset, timeframe }));
     }
-  }, [asset, timeframe]);
+  }, [dispatch, asset, timeframe]);
 
   useEffect(() => {
-    fetchCandles();
-  }, [fetchCandles]);
+    refreshCandles();
+  }, [refreshCandles]);
+
+  const isCurrentMarket =
+    selectedMarket?.asset === asset &&
+    selectedMarket?.timeframe === timeframe;
 
   return {
-    candles,
-    loading,
-    error,
-    refreshCandles: fetchCandles,
+    candles: isCurrentMarket ? candles : [],
+    loading: candlesLoading,
+    error: candlesError,
+    refreshCandles,
   };
 }
 

@@ -1,7 +1,8 @@
+import { useDispatch, useSelector } from 'react-redux';
 import { Clock3 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
-import { useTrading } from '../context/TradingContext';
+import { setSelectedAsset as setSelectedAssetAction } from '../store/slices/tradingSlice';
 
 import AccountSummary from '../components/dashboard/AccountSummary';
 import MarketOverview from '../components/dashboard/MarketOverview';
@@ -11,9 +12,12 @@ import TradeStatistics from '../components/history/TradeStatistics';
 import TradeHistoryTable from '../components/history/TradeHistoryTable';
 
 function DashboardPage() {
-  const { openTrades, completedTrades, selectedAsset, setSelectedAsset } = useTrading();
+  const dispatch = useDispatch();
 
-  // Only completed trades have WIN/LOSS settlement results.
+  const openTrades = useSelector((state) => state.trading.openTrades);
+
+  const completedTrades = useSelector((state) => state.trading.completedTrades);
+
   const winningTrades = completedTrades.filter((trade) => trade.result === 'WIN');
 
   const losingTrades = completedTrades.filter((trade) => trade.result === 'LOSS');
@@ -26,6 +30,10 @@ function DashboardPage() {
     settledTrades > 0 ? Number(((winningTrades.length / settledTrades) * 100).toFixed(2)) : null;
 
   const validProfitLoss = completedTrades
+    .filter(
+      (trade) =>
+        trade.profitLoss !== null && trade.profitLoss !== undefined && trade.profitLoss !== ''
+    )
     .map((trade) => Number(trade.profitLoss))
     .filter((value) => Number.isFinite(value));
 
@@ -51,10 +59,14 @@ function DashboardPage() {
   };
 
   const recentTrades = completedTrades.slice(0, 5);
-
   const markets = [];
-
   const loading = false;
+
+  const handleSelectMarket = (market) => {
+    if (market?.symbol) {
+      dispatch(setSelectedAssetAction(market.symbol));
+    }
+  };
 
   return (
     <div className="min-h-screen space-y-6 bg-[#0b0e14] p-4 text-white sm:p-6 lg:p-7">
@@ -186,13 +198,7 @@ function DashboardPage() {
           <p className="mt-1 text-xs text-[#8994a5]">Monitor available trading instruments.</p>
         </div>
 
-        <MarketOverview
-          markets={markets}
-          loading={loading}
-          onSelectMarket={(market) => {
-            setSelectedAsset(market.symbol);
-          }}
-        />
+        <MarketOverview markets={markets} loading={loading} onSelectMarket={handleSelectMarket} />
       </section>
 
       {/* Recent Trading Activity */}

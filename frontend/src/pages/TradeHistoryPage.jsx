@@ -1,11 +1,12 @@
 import { useState } from 'react';
+import { useSelector } from 'react-redux';
 
-import { useTrading } from '../context/TradingContext';
 import TradeHistoryTable from '../components/history/TradeHistoryTable';
 import TradeResult from '../components/trading/TradeResult';
 
 function TradeHistoryPage() {
-  const { completedTrades } = useTrading();
+  const completedTrades = useSelector((state) => state.trading.completedTrades);
+
   const [selectedTrade, setSelectedTrade] = useState(null);
 
   return (

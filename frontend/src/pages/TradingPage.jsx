@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
 import { RefreshCw, Wifi, WifiOff } from 'lucide-react';
 
 import TradingChart from '../components/chart/TradingChart';
@@ -12,19 +13,34 @@ import MarketStatus from '../components/trading/MarketStatus';
 import AssetSelector from '../components/trading/AssetSelector';
 
 import useMarketData from '../hooks/useMarketData';
-import { useTrading } from '../context/TradingContext';
+
+import {
+  setSelectedAsset as setSelectedAssetAction,
+  setSelectedTimeframe as setSelectedTimeframeAction,
+  addDemoTrade as addDemoTradeAction,
+  settleDemoTrade as settleDemoTradeAction,
+  selectTradeMarkers,
+} from '../store/slices/tradingSlice';
 
 function TradingPage() {
-  const {
-    selectedAsset,
-    setSelectedAsset,
-    selectedTimeframe,
-    setSelectedTimeframe,
-    openTrades,
-    tradeMarkers,
-    addDemoTrade,
-    settleDemoTrade,
-  } = useTrading();
+  const dispatch = useDispatch();
+
+  const selectedAsset = useSelector((state) => state.trading.selectedAsset);
+
+  const selectedTimeframe = useSelector((state) => state.trading.selectedTimeframe);
+
+  const openTrades = useSelector((state) => state.trading.openTrades);
+
+  const tradeMarkers = useSelector(selectTradeMarkers);
+
+  const setSelectedAsset = (value) => dispatch(setSelectedAssetAction(value));
+
+  const setSelectedTimeframe = (value) => dispatch(setSelectedTimeframeAction(value));
+
+  const addDemoTrade = (details) => dispatch(addDemoTradeAction(details));
+
+  const settleDemoTrade = (tradeId, settlement) =>
+    dispatch(settleDemoTradeAction(tradeId, settlement));
 
   const [selectedResult, setSelectedResult] = useState(null);
 
@@ -97,17 +113,26 @@ function TradingPage() {
         : null
       : -Number(trade.amount);
 
-    const completedTrade = settleDemoTrade(tradeId, {
+    const settlement = {
       exitPrice,
       result,
       profitLoss,
       settlementType: 'SIMULATED',
       closedAt: new Date().toISOString(),
-    });
+    };
 
-    if (completedTrade) {
-      setSelectedResult(completedTrade);
-    }
+    // Build the completed trade for the result panel.
+    const completedTrade = {
+      ...trade,
+      ...settlement,
+      status: 'COMPLETED',
+    };
+
+    // Update Redux state.
+    settleDemoTrade(tradeId, settlement);
+
+    // Display the completed trade result.
+    setSelectedResult(completedTrade);
 
     return completedTrade;
   };

@@ -1,0 +1,46 @@
+
+:root {
+  /* Application backgrounds */
+  --color-background: #0b0e14;
+  --color-surface: #121821;
+  --color-surface-secondary: #19212c;
+  --color-surface-hover: #202a37;
+
+  /* Borders */
+  --color-border: #252e3a;
+  --color-border-light: #303b49;
+
+  /* Typography */
+  --color-text-primary: #f5f7fa;
+  --color-text-secondary: #a0aaba;
+  --color-text-muted: #778395;
+
+  /* Trading colors */
+  --color-buy: #16c784;
+  --color-buy-hover: #10a873;
+  --color-sell: #ea3943;
+  --color-sell-hover: #d52d38;
+
+  /* Accent */
+  --color-accent: #3b82f6;
+  --color-accent-hover: #2563eb;
+
+  /* Status */
+  --color-success: #16c784;
+  --color-danger: #ea3943;
+  --color-warning: #f0b90b;
+  --color-info: #3b82f6;
+
+  /* Layout */
+  --header-height: 64px;
+  --sidebar-width: 72px;
+  --trading-panel-width: 320px;
+
+  /* Radius */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+
+  /* Shadows */
+  --shadow-panel: 0 4px 20px rgba(0, 0, 0, 0.18);
+}

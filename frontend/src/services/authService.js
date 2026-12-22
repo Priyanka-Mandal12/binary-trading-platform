@@ -1,39 +1,29 @@
-import api from './api';
+﻿import api from './api';
+import { API_ENDPOINTS } from '../constants/backendContract';
 
 const authService = {
-  // Register a new user
   register: async (userData) => {
-    const response = await api.post('/auth/register', userData);
+    const response = await api.post(API_ENDPOINTS.auth.register, userData);
     return response.data;
   },
-
-  // Login an existing user
   login: async (credentials) => {
-    const response = await api.post('/auth/login', credentials);
+    const response = await api.post(API_ENDPOINTS.auth.login, credentials);
     return response.data;
   },
-
-  // Logout the current user
   logout: async () => {
-    const response = await api.post('/auth/logout');
+    const response = await api.post(API_ENDPOINTS.auth.logout);
     return response.data;
   },
-
-  // Get the currently authenticated user
   getCurrentUser: async () => {
-    const response = await api.get('/auth/me');
+    const response = await api.get(API_ENDPOINTS.auth.currentUser);
     return response.data;
   },
-
-  // Request password reset
   forgotPassword: async (email) => {
-    const response = await api.post('/auth/forgot-password', { email });
+    const response = await api.post(API_ENDPOINTS.auth.forgotPassword, { email });
     return response.data;
   },
-
-  // Reset password
   resetPassword: async (resetData) => {
-    const response = await api.post('/auth/reset-password', resetData);
+    const response = await api.post(API_ENDPOINTS.auth.resetPassword, resetData);
     return response.data;
   },
 };

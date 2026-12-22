@@ -1,30 +1,23 @@
-import api from './api';
+﻿import api from './api';
+import { API_ENDPOINTS } from '../constants/backendContract';
 
 const accountService = {
-  // Get account balance
   getBalance: async () => {
-    const response = await api.get('/account/balance');
+    const response = await api.get(API_ENDPOINTS.account.balance);
     return response.data;
   },
-
-  // Get account profile
   getProfile: async () => {
-    const response = await api.get('/account/profile');
+    const response = await api.get(API_ENDPOINTS.account.profile);
     return response.data;
   },
-
-  // Update account profile
   updateProfile: async (profileData) => {
-    const response = await api.put('/account/profile', profileData);
+    const response = await api.put(API_ENDPOINTS.account.profile, profileData);
     return response.data;
   },
-
-  // Get account transaction history
   getTransactions: async (filters = {}) => {
-    const response = await api.get('/account/transactions', {
+    const response = await api.get(API_ENDPOINTS.account.transactions, {
       params: filters,
     });
-
     return response.data;
   },
 };

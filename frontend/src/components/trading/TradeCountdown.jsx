@@ -1,7 +1,38 @@
-import { useEffect, useState } from 'react';
+﻿import { useEffect, useRef, useState } from 'react';
 import { Clock3, Timer } from 'lucide-react';
 
 function TradeCountdown({ expiryAt, onExpire, label = 'Time to expiry' }) {
+  const [now, setNow] = useState(() => Date.now());
+  const onExpireRef = useRef(onExpire);
+
+  useEffect(() => {
+    onExpireRef.current = onExpire;
+  }, [onExpire]);
+
+  useEffect(() => {
+    if (!expiryAt) return undefined;
+
+    let hasExpired = false;
+
+    const interval = setInterval(() => {
+      const currentTime = Date.now();
+      setNow(currentTime);
+
+      const expiryTime = new Date(expiryAt).getTime();
+
+      if (
+        Number.isFinite(expiryTime) &&
+        expiryTime <= currentTime &&
+        !hasExpired
+      ) {
+        hasExpired = true;
+        onExpireRef.current?.();
+      }
+    }, 1000);
+
+    return () => clearInterval(interval);
+  }, [expiryAt]);
+
   const calculateRemaining = () => {
     if (!expiryAt) return null;
 
@@ -9,31 +40,10 @@ function TradeCountdown({ expiryAt, onExpire, label = 'Time to expiry' }) {
 
     if (!Number.isFinite(expiryTime)) return null;
 
-    return Math.max(0, Math.floor((expiryTime - Date.now()) / 1000));
+    return Math.max(0, Math.floor((expiryTime - now) / 1000));
   };
 
-  const [remaining, setRemaining] = useState(calculateRemaining);
-
-  useEffect(() => {
-    setRemaining(calculateRemaining());
-
-    if (!expiryAt) return undefined;
-
-    let hasExpired = false;
-
-    const interval = setInterval(() => {
-      const nextRemaining = calculateRemaining();
-
-      setRemaining(nextRemaining);
-
-      if (nextRemaining === 0 && !hasExpired) {
-        hasExpired = true;
-        onExpire?.();
-      }
-    }, 1000);
-
-    return () => clearInterval(interval);
-  }, [expiryAt]);
+  const remaining = calculateRemaining();
 
   const formatTime = (seconds) => {
     if (seconds === null) return '--:--';
@@ -86,4 +96,3 @@ function TradeCountdown({ expiryAt, onExpire, label = 'Time to expiry' }) {
 }
 
 export default TradeCountdown;
-

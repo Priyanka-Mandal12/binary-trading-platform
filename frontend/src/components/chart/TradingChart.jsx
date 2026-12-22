@@ -18,6 +18,15 @@ function TradingChart({
   const chartRef = useRef(null);
   const candleSeriesRef = useRef(null);
   const resizeObserverRef = useRef(null);
+  const onVisibleRangeChangeRef = useRef(onVisibleRangeChange);
+  const onCrosshairMoveRef = useRef(onCrosshairMove);
+  const onSeriesReadyRef = useRef(onSeriesReady);
+
+  useEffect(() => {
+    onVisibleRangeChangeRef.current = onVisibleRangeChange;
+    onCrosshairMoveRef.current = onCrosshairMove;
+    onSeriesReadyRef.current = onSeriesReady;
+  }, [onVisibleRangeChange, onCrosshairMove, onSeriesReady]);
 
   const [candleSeries, setCandleSeries] = useState(null);
 
@@ -89,14 +98,14 @@ function TradingChart({
     candleSeriesRef.current = series;
     setCandleSeries(series);
 
-    onSeriesReady?.(series);
+    onSeriesReadyRef.current?.(series);
 
     const handleVisibleRangeChange = (range) => {
-      onVisibleRangeChange?.(range);
+      onVisibleRangeChangeRef.current?.(range);
     };
 
     const handleCrosshairMove = (param) => {
-      onCrosshairMove?.(param);
+      onCrosshairMoveRef.current?.(param);
     };
 
     chart.timeScale().subscribeVisibleTimeRangeChange(handleVisibleRangeChange);
@@ -121,7 +130,7 @@ function TradingChart({
       chart.timeScale().unsubscribeVisibleTimeRangeChange(handleVisibleRangeChange);
       chart.unsubscribeCrosshairMove(handleCrosshairMove);
 
-      onSeriesReady?.(null);
+      onSeriesReadyRef.current?.(null);
       setCandleSeries(null);
 
       chart.remove();
@@ -238,7 +247,7 @@ function TradingChart({
           <div>
             <h2 className="text-sm font-semibold text-white">Price Chart</h2>
             <p className="mt-1 text-xs text-[#8994a5]">
-              {asset} · {timeframe} · Candlestick
+              {asset} Â· {timeframe} Â· Candlestick
             </p>
           </div>
 

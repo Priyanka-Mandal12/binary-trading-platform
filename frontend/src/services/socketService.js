@@ -1,5 +1,5 @@
-﻿import { io } from 'socket.io-client';
-import { SOCKET_CONFIG } from './constants/config';
+import { io } from 'socket.io-client';
+import { SOCKET_CONFIG } from '../constants/config';
 
 let marketSocket = null;
 
@@ -33,3 +33,4 @@ export const disconnectMarketSocket = () => {
 };
 
 export default createMarketSocket;
+

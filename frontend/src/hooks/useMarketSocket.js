@@ -1,21 +1,28 @@
-﻿import { useEffect, useState } from 'react';
+﻿import { useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { createMarketSocket } from '../socketService';
+import { createMarketSocket } from '../services/socketService';
 import {
   setMarketSocketStatus,
   setMarketSocketError,
 } from '../store/slices/marketSlice';
+import {
+  setAccountBalance,
+  setAccountCurrency,
+} from '../store/slices/accountSlice';
+import { updateExposureSnapshot } from '../store/slices/exposureSlice';
+import { SOCKET_EVENTS } from '../constants/backendContract';
+
+// Create one shared socket instance. The connection is started by the hook effect.
+const sharedMarketSocket = createMarketSocket();
 
 let activeSocketUsers = 0;
 
 function useMarketSocket() {
   const dispatch = useDispatch();
-  const [socket, setSocket] = useState(null);
-
   const { status, error } = useSelector((state) => state.market.socket);
 
   useEffect(() => {
-    const marketSocket = createMarketSocket();
+    const marketSocket = sharedMarketSocket;
     activeSocketUsers += 1;
 
     const handleConnect = () => {
@@ -27,16 +34,36 @@ function useMarketSocket() {
     };
 
     const handleError = (connectionError) => {
-      dispatch(setMarketSocketError(connectionError.message));
+      dispatch(setMarketSocketError(connectionError.message || 'Socket connection failed.'));
+    };
+
+    const handleAccountBalance = (data) => {
+      if (!data || typeof data !== 'object') return;
+
+      const balance = Number(data.balance);
+      if (!Number.isFinite(balance)) return;
+
+      dispatch(setAccountBalance(balance));
+
+      if (typeof data.currency === 'string' && data.currency.trim()) {
+        dispatch(setAccountCurrency(data.currency));
+      }
+    };
+
+    const handleExposureUpdate = (data) => {
+      if (!data || typeof data !== 'object') return;
+      dispatch(updateExposureSnapshot(data));
     };
 
     marketSocket.on('connect', handleConnect);
     marketSocket.on('disconnect', handleDisconnect);
     marketSocket.on('connect_error', handleError);
+    marketSocket.on(SOCKET_EVENTS.ACCOUNT_BALANCE, handleAccountBalance);
+    marketSocket.on(SOCKET_EVENTS.EXPOSURE_UPDATE, handleExposureUpdate);
 
-    setSocket(marketSocket);
-
-    if (!marketSocket.connected) {
+    if (marketSocket.connected) {
+      handleConnect();
+    } else {
       dispatch(setMarketSocketStatus('connecting'));
       marketSocket.connect();
     }
@@ -45,6 +72,8 @@ function useMarketSocket() {
       marketSocket.off('connect', handleConnect);
       marketSocket.off('disconnect', handleDisconnect);
       marketSocket.off('connect_error', handleError);
+      marketSocket.off(SOCKET_EVENTS.ACCOUNT_BALANCE, handleAccountBalance);
+      marketSocket.off(SOCKET_EVENTS.EXPOSURE_UPDATE, handleExposureUpdate);
 
       activeSocketUsers = Math.max(0, activeSocketUsers - 1);
 
@@ -56,7 +85,7 @@ function useMarketSocket() {
   }, [dispatch]);
 
   return {
-    socket,
+    socket: sharedMarketSocket,
     status,
     error,
     isConnected: status === 'connected',

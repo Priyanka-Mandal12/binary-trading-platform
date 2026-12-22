@@ -15,6 +15,8 @@ import AssetSelector from '../components/trading/AssetSelector';
 import useMarketData from '../hooks/useMarketData';
 import useLivePrice from '../hooks/useLivePrice';
 import useMarketAssets from '../hooks/useMarketAssets';
+import useAccountBalance from '../hooks/useAccountBalance';
+import useOpenTrades from '../hooks/useOpenTrades';
 
 import {
   setSelectedAsset as setSelectedAssetAction,
@@ -55,7 +57,8 @@ function TradingPage() {
 
   const { assets: marketAssets } = useMarketAssets();
   const liveMarket = useLivePrice(selectedAsset);
-  const accountBalance = null;
+  const { balance: accountBalance, currency: accountCurrency } = useAccountBalance();
+  const { trades: backendOpenTrades, loading: backendTradesLoading, error: backendTradesError } = useOpenTrades();
   const marketConnected = liveMarket.connected;
 
   // Create a clearly labelled demo trade.
@@ -251,7 +254,7 @@ function TradingPage() {
                 <h2 className="text-base font-bold text-white">Open Trades</h2>
 
                 <p className="mt-1 text-xs text-[#8994a5]">
-                  Monitor your active demo trades and their expiry countdowns.
+                  Demo trades remain simulated. Backend positions: {backendTradesLoading ? 'Loading...' : backendTradesError ? 'Unavailable' : backendOpenTrades.length}.
                 </p>
               </div>
 
@@ -315,7 +318,7 @@ function TradingPage() {
         <div className="min-w-0 xl:sticky xl:top-[80px]">
           <TradingPanel
             balance={accountBalance}
-            currency="USD"
+            currency={accountCurrency}
             openTrades={openTrades}
             tradesLoading={false}
             submitting={false}

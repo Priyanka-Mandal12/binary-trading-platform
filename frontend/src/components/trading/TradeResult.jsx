@@ -9,7 +9,7 @@ import {
   ArrowDownRight,
 } from 'lucide-react';
 
-function TradeResult({ trade, onClose }) {
+function TradeResult({ trade, onClose, isDemo = true }) {
   if (!trade) return null;
 
   const isWin = String(trade.result || '').toUpperCase() === 'WIN';
@@ -31,7 +31,7 @@ function TradeResult({ trade, onClose }) {
 
   const formatValue = (value) => {
     if (value === null || value === undefined || value === '') {
-      return '—';
+      return 'â€”';
     }
 
     return Number.isFinite(Number(value))
@@ -43,11 +43,11 @@ function TradeResult({ trade, onClose }) {
   };
 
   const formatDate = (value) => {
-    if (!value) return '—';
+    if (!value) return 'â€”';
 
     const date = new Date(value);
 
-    return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString();
+    return Number.isNaN(date.getTime()) ? 'â€”' : date.toLocaleString();
   };
 
   const currency = trade.currency || 'USD';
@@ -72,11 +72,11 @@ function TradeResult({ trade, onClose }) {
               <Clock3 size={20} className={accent} />
             )}
 
-            <h2 className="text-base font-bold text-white">Trade Completed</h2>
+            <h2 className="text-base font-bold text-white">{isDemo ? "Demo Trade Completed" : "Trade Details"}</h2>
           </div>
 
           <p className="mt-1 text-xs text-[#8994a5]">
-            {trade.asset || 'Trading instrument'} · {trade.direction || '—'} · Demo settlement
+            {trade.asset || 'Trading instrument'} Â· {trade.direction || 'â€”'} Â· Demo settlement
           </p>
         </div>
 
@@ -115,7 +115,7 @@ function TradeResult({ trade, onClose }) {
           <p className="mt-2 text-2xl font-bold text-white">
             {trade.payoutPercentage !== null && trade.payoutPercentage !== undefined
               ? `${formatValue(trade.payoutPercentage)}%`
-              : '—'}
+              : 'â€”'}
           </p>
         </div>
       </div>
@@ -124,7 +124,7 @@ function TradeResult({ trade, onClose }) {
       <div className="grid grid-cols-2 gap-4 border-t border-[#252e3a] px-4 py-4 sm:grid-cols-4 sm:px-5">
         <div>
           <p className="text-xs text-[#8994a5]">Asset</p>
-          <p className="mt-1 text-sm font-semibold text-white">{trade.asset || '—'}</p>
+          <p className="mt-1 text-sm font-semibold text-white">{trade.asset || 'â€”'}</p>
         </div>
 
         <div>
@@ -139,7 +139,7 @@ function TradeResult({ trade, onClose }) {
             ) : (
               <ArrowDownRight size={15} />
             )}
-            {trade.direction || '—'}
+            {trade.direction || 'â€”'}
           </p>
         </div>
 
@@ -171,13 +171,13 @@ function TradeResult({ trade, onClose }) {
             <Wallet size={13} />
             Trade ID
           </p>
-          <p className="mt-1 truncate text-xs text-white">{trade.id || '—'}</p>
+          <p className="mt-1 truncate text-xs text-white">{trade.id || 'â€”'}</p>
         </div>
       </div>
 
       {/* Footer */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#252e3a] px-4 py-3 sm:px-5">
-        <p className="text-xs text-[#8994a5]">This is a simulated demo trading result.</p>
+        <p className="text-xs text-[#8994a5]">{isDemo ? "This is a simulated demo trading result." : "Trade information returned by the account history service."}</p>
 
         {onClose && (
           <button

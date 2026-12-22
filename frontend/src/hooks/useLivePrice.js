@@ -2,19 +2,21 @@
 import { useDispatch, useSelector } from 'react-redux';
 import { selectLivePrice, updateMarketPrice } from '../store/slices/marketSlice';
 import useMarketSocket from './useMarketSocket';
+import { SOCKET_EVENTS } from '../constants/backendContract';
 
-function useLivePrice(asset, eventName = 'market:price') {
+function useLivePrice(asset, eventName = SOCKET_EVENTS.MARKET_PRICE) {
   const dispatch = useDispatch();
   const { socket, status, error: connectionError } = useMarketSocket();
   const marketPrice = useSelector(selectLivePrice(asset));
 
   useEffect(() => {
-    if (!socket || !asset) return;
+    if (!socket || !asset) return undefined;
 
     const handlePriceUpdate = (data) => {
       if (!data || data.asset !== asset) return;
+
       const price = Number(data.price);
-      if (!Number.isFinite(price)) return;
+      if (!Number.isFinite(price) || price <= 0) return;
 
       dispatch(updateMarketPrice({
         asset,

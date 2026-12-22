@@ -1,5 +1,6 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import marketService from '../../services/marketService';
+import demoMarketService from '../../services/demoMarketService';
 
 const getErrorMessage = (error, fallback) =>
   error.response?.data?.message || error.message || fallback;
@@ -32,15 +33,42 @@ export const fetchMarketCandles = createAsyncThunk(
         to,
       });
 
-      if (!Array.isArray(response?.candles)) {
-        throw new Error('Invalid backend candle data received.');
+      if (!Array.isArray(response?.candles) || response.candles.length === 0) {
+        throw new Error('Invalid or empty backend candle data received.');
       }
 
-      return { asset, timeframe, candles: response.candles };
+      return {
+        asset,
+        timeframe,
+        candles: response.candles,
+        dataSource: 'backend',
+        warning: null,
+      };
     } catch (error) {
-      return rejectWithValue(
-        getErrorMessage(error, 'Unable to load backend market candles.')
-      );
+      try {
+        const demoResponse = await demoMarketService.getCandles({
+          asset,
+          timeframe,
+          from,
+          to,
+        });
+
+        if (!Array.isArray(demoResponse?.candles) || demoResponse.candles.length === 0) {
+          throw new Error('Demo market data is unavailable.');
+        }
+
+        return {
+          asset,
+          timeframe,
+          candles: demoResponse.candles,
+          dataSource: 'demo',
+          warning: getErrorMessage(error, 'Backend market data is unavailable.'),
+        };
+      } catch (demoError) {
+        return rejectWithValue(
+          getErrorMessage(demoError, 'Unable to load market candles.')
+        );
+      }
     }
   }
 );
@@ -48,6 +76,8 @@ export const fetchMarketCandles = createAsyncThunk(
 const initialState = {
   assets: [],
   candles: [],
+  candlesSource: null,
+  candlesWarning: null,
   selectedMarket: null,
   requestedMarket: null,
   currentCandlesRequestId: null,
@@ -142,6 +172,8 @@ const marketSlice = createSlice({
           timeframe: action.payload.timeframe,
         };
         state.candles = action.payload.candles;
+        state.candlesSource = action.payload.dataSource;
+        state.candlesWarning = action.payload.warning;
       })
       .addCase(fetchMarketCandles.rejected, (state, action) => {
         if (state.currentCandlesRequestId !== action.meta.requestId) return;
@@ -150,6 +182,8 @@ const marketSlice = createSlice({
         state.currentCandlesRequestId = null;
         state.requestedMarket = null;
         state.candles = [];
+        state.candlesSource = null;
+        state.candlesWarning = null;
         state.candlesError =
           action.payload || action.error?.message || 'Unable to load backend market candles.';
       });

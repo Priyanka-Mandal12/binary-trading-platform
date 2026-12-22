@@ -5,6 +5,7 @@ import authReducer from './slices/authSlice';
 import accountReducer from './slices/accountSlice';
 import marketReducer from './slices/marketSlice';
 import historyReducer from './slices/historySlice';
+import exposureReducer from './slices/exposureSlice';
 
 const store = configureStore({
   reducer: {
@@ -13,6 +14,7 @@ const store = configureStore({
     account: accountReducer,
     market: marketReducer,
     history: historyReducer,
+    exposure: exposureReducer,
   },
 });
 

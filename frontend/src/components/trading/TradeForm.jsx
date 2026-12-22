@@ -20,6 +20,7 @@ function TradeForm({
   submitting = false,
   selectedAsset,
   onAssetChange,
+  assets = [],
   onTradeIntent,
 }) {
   const dispatch = useDispatch();
@@ -77,6 +78,7 @@ function TradeForm({
 
         <AssetSelector
           selectedAsset={selectedAsset}
+          assets={assets}
           onAssetChange={(value) => {
             onAssetChange(value);
             setError('');

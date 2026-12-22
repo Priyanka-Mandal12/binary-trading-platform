@@ -15,6 +15,7 @@ function TradingPanel({
   submitting = false,
   selectedAsset,
   onAssetChange,
+  assets = [],
   onTradeIntent,
   onTradeSelect,
   onTradeExpire,
@@ -45,6 +46,7 @@ function TradingPanel({
           submitting={submitting}
           selectedAsset={selectedAsset}
           onAssetChange={onAssetChange}
+          assets={assets}
           onTradeIntent={onTradeIntent}
         />
       </div>

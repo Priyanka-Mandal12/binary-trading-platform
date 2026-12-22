@@ -4,9 +4,14 @@ import { fetchMarketCandles } from '../store/slices/marketSlice';
 
 function useMarketData(asset, timeframe) {
   const dispatch = useDispatch();
-  const { candles, candlesLoading, candlesError, selectedMarket } = useSelector(
-    (state) => state.market
-  );
+
+  const {
+    candles,
+    candlesLoading,
+    candlesError,
+    selectedMarket,
+    requestedMarket,
+  } = useSelector((state) => state.market);
 
   const refreshCandles = useCallback(() => {
     if (asset && timeframe) {
@@ -22,10 +27,14 @@ function useMarketData(asset, timeframe) {
     selectedMarket?.asset === asset &&
     selectedMarket?.timeframe === timeframe;
 
+  const isRequestedMarket =
+    requestedMarket?.asset === asset &&
+    requestedMarket?.timeframe === timeframe;
+
   return {
     candles: isCurrentMarket ? candles : [],
-    loading: candlesLoading,
-    error: candlesError,
+    loading: isRequestedMarket && candlesLoading,
+    error: isRequestedMarket ? candlesError : null,
     refreshCandles,
   };
 }

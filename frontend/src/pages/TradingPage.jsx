@@ -13,6 +13,8 @@ import MarketStatus from '../components/trading/MarketStatus';
 import AssetSelector from '../components/trading/AssetSelector';
 
 import useMarketData from '../hooks/useMarketData';
+import useLivePrice from '../hooks/useLivePrice';
+import useMarketAssets from '../hooks/useMarketAssets';
 
 import {
   setSelectedAsset as setSelectedAssetAction,
@@ -51,8 +53,10 @@ function TradingPage() {
     refreshCandles,
   } = useMarketData(selectedAsset, selectedTimeframe);
 
+  const { assets: marketAssets } = useMarketAssets();
+  const liveMarket = useLivePrice(selectedAsset);
   const accountBalance = null;
-  const marketConnected = false;
+  const marketConnected = liveMarket.connected;
 
   // Create a clearly labelled demo trade.
   const handleTradeIntent = (tradeDetails) => {
@@ -184,13 +188,16 @@ function TradingPage() {
                 <AssetSelector
                   selectedAsset={selectedAsset}
                   onAssetChange={setSelectedAsset}
+                  assets={marketAssets}
                   disabled={marketLoading}
                 />
               </div>
 
               <LivePriceDisplay
                 asset={selectedAsset}
-                loading={marketLoading}
+                price={liveMarket.price}
+                previousPrice={liveMarket.previousPrice}
+                loading={liveMarket.loading}
                 connected={marketConnected}
               />
             </div>
@@ -314,6 +321,7 @@ function TradingPage() {
             submitting={false}
             selectedAsset={selectedAsset}
             onAssetChange={setSelectedAsset}
+                  assets={marketAssets}
             onTradeIntent={handleTradeIntent}
             onTradeExpire={handleTradeExpire}
             showOpenTrades={false}

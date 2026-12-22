@@ -2,14 +2,25 @@ import { useState } from 'react';
 import { ChevronDown, Search, TrendingUp } from 'lucide-react';
 import { DEFAULT_ASSETS } from '../../constants/assets';
 
-function AssetSelector({ selectedAsset, onAssetChange, disabled = false }) {
+function AssetSelector({
+  selectedAsset,
+  onAssetChange,
+  assets = DEFAULT_ASSETS,
+  disabled = false,
+}) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
 
-  const currentAsset =
-    DEFAULT_ASSETS.find((asset) => asset.symbol === selectedAsset) || DEFAULT_ASSETS[0];
+  const availableAssets =
+    Array.isArray(assets) && assets.length > 0 ? assets : DEFAULT_ASSETS;
 
-  const filteredAssets = DEFAULT_ASSETS.filter((asset) =>
+  const currentAsset =
+    availableAssets.find((asset) => asset.symbol === selectedAsset) ||
+    DEFAULT_ASSETS.find((asset) => asset.symbol === selectedAsset) ||
+    availableAssets[0] ||
+    DEFAULT_ASSETS[0];
+
+  const filteredAssets = availableAssets.filter((asset) =>
     `${asset.symbol} ${asset.name}`.toLowerCase().includes(search.toLowerCase())
   );
 

@@ -1,8 +1,11 @@
-﻿import { useEffect } from 'react';
+import { useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { selectLivePrice, updateMarketPrice } from '../store/slices/marketSlice';
 import useMarketSocket from './useMarketSocket';
 import { SOCKET_EVENTS } from '../constants/backendContract';
+
+const normalizeAsset = (asset) =>
+  String(asset || '').replace(/[\/\s_-]/g, '').toUpperCase();
 
 function useLivePrice(asset, eventName = SOCKET_EVENTS.MARKET_PRICE) {
   const dispatch = useDispatch();
@@ -13,7 +16,7 @@ function useLivePrice(asset, eventName = SOCKET_EVENTS.MARKET_PRICE) {
     if (!socket || !asset) return undefined;
 
     const handlePriceUpdate = (data) => {
-      if (!data || data.asset !== asset) return;
+      if (!data || normalizeAsset(data.asset) !== normalizeAsset(asset)) return;
 
       const price = Number(data.price);
       if (!Number.isFinite(price) || price <= 0) return;

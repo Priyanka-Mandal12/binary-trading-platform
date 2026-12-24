@@ -1,9 +1,10 @@
-﻿import { useEffect } from 'react';
+import { useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { createMarketSocket } from '../services/socketService';
 import {
   setMarketSocketStatus,
   setMarketSocketError,
+  updateMarketCandle,
 } from '../store/slices/marketSlice';
 import {
   setAccountBalance,
@@ -12,7 +13,6 @@ import {
 import { updateExposureSnapshot } from '../store/slices/exposureSlice';
 import { SOCKET_EVENTS } from '../constants/backendContract';
 
-// Create one shared socket instance. The connection is started by the hook effect.
 const sharedMarketSocket = createMarketSocket();
 
 let activeSocketUsers = 0;
@@ -20,6 +20,7 @@ let activeSocketUsers = 0;
 function useMarketSocket() {
   const dispatch = useDispatch();
   const { status, error } = useSelector((state) => state.market.socket);
+  const selectedMarket = useSelector((state) => state.market.selectedMarket);
 
   useEffect(() => {
     const marketSocket = sharedMarketSocket;
@@ -55,11 +56,17 @@ function useMarketSocket() {
       dispatch(updateExposureSnapshot(data));
     };
 
+    const handleCandleUpdate = (data) => {
+      if (!data || typeof data !== 'object') return;
+      dispatch(updateMarketCandle(data));
+    };
+
     marketSocket.on('connect', handleConnect);
     marketSocket.on('disconnect', handleDisconnect);
     marketSocket.on('connect_error', handleError);
     marketSocket.on(SOCKET_EVENTS.ACCOUNT_BALANCE, handleAccountBalance);
     marketSocket.on(SOCKET_EVENTS.EXPOSURE_UPDATE, handleExposureUpdate);
+    marketSocket.on(SOCKET_EVENTS.MARKET_CANDLE, handleCandleUpdate);
 
     if (marketSocket.connected) {
       handleConnect();
@@ -74,6 +81,7 @@ function useMarketSocket() {
       marketSocket.off('connect_error', handleError);
       marketSocket.off(SOCKET_EVENTS.ACCOUNT_BALANCE, handleAccountBalance);
       marketSocket.off(SOCKET_EVENTS.EXPOSURE_UPDATE, handleExposureUpdate);
+      marketSocket.off(SOCKET_EVENTS.MARKET_CANDLE, handleCandleUpdate);
 
       activeSocketUsers = Math.max(0, activeSocketUsers - 1);
 
@@ -88,6 +96,7 @@ function useMarketSocket() {
     socket: sharedMarketSocket,
     status,
     error,
+    selectedMarket,
     isConnected: status === 'connected',
   };
 }

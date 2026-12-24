@@ -126,6 +126,45 @@ const marketSlice = createSlice({
       };
     },
 
+    updateMarketCandle: (state, action) => {
+      const { asset, timeframe, candle } = action.payload || {};
+      const normalize = (value) =>
+        String(value || '').replace(/[\/\s_-]/g, '').toUpperCase();
+
+      if (
+        !state.selectedMarket ||
+        normalize(state.selectedMarket.asset) !== normalize(asset) ||
+        state.selectedMarket.timeframe !== timeframe ||
+        !candle ||
+        candle.time === undefined
+      ) return;
+
+      const valid = ['open', 'high', 'low', 'close'].every(
+        (field) => Number.isFinite(Number(candle[field]))
+      );
+
+      if (!valid) return;
+
+      const normalizedCandle = {
+        time: candle.time,
+        open: Number(candle.open),
+        high: Number(candle.high),
+        low: Number(candle.low),
+        close: Number(candle.close),
+      };
+
+      const index = state.candles.findIndex(
+        (item) => item.time === normalizedCandle.time
+      );
+
+      if (index >= 0) {
+        state.candles[index] = normalizedCandle;
+      } else {
+        state.candles.push(normalizedCandle);
+        state.candles.sort((a, b) => Number(a.time) - Number(b.time));
+      }
+    },
+
     clearMarketData: (state) => {
       state.candles = [];
       state.prices = {};
@@ -194,6 +233,7 @@ export const {
   setMarketSocketStatus,
   setMarketSocketError,
   updateMarketPrice,
+  updateMarketCandle,
   clearMarketData,
 } = marketSlice.actions;
 
@@ -209,3 +249,4 @@ export const selectLivePrice = (asset) => (state) =>
   };
 
 export default marketSlice.reducer;
+

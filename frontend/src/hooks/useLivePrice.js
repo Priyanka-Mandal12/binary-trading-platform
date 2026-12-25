@@ -5,7 +5,7 @@ import useMarketSocket from './useMarketSocket';
 import { SOCKET_EVENTS } from '../constants/backendContract';
 
 const normalizeAsset = (asset) =>
-  String(asset || '').replace(/[\/\s_-]/g, '').toUpperCase();
+  String(asset || '').replace(/[\x2f\s_-]/g, '').toUpperCase();
 
 function useLivePrice(asset, eventName = SOCKET_EVENTS.MARKET_PRICE) {
   const dispatch = useDispatch();

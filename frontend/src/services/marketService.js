@@ -2,10 +2,10 @@ import api from './api';
 import { API_ENDPOINTS } from '../constants/backendContract';
 
 const toBackendSymbol = (asset) =>
-  String(asset || '').replace(/[\/\s_-]/g, '').toUpperCase();
+  String(asset || '').replace(/[\x2f\s_-]/g, '').toUpperCase();
 
 const toFrontendSymbol = (asset) => {
-  const symbol = String(asset || '').replace(/[\/\s_-]/g, '').toUpperCase();
+  const symbol = String(asset || '').replace(/[\x2f\s_-]/g, '').toUpperCase();
   return symbol.length === 6 ? `${symbol.slice(0, 3)}/${symbol.slice(3)}` : symbol;
 };
 

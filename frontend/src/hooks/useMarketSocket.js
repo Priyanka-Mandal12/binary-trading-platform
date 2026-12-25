@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+﻿import { useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { createMarketSocket } from '../services/socketService';
 import {
@@ -12,6 +12,8 @@ import {
 } from '../store/slices/accountSlice';
 import { updateExposureSnapshot } from '../store/slices/exposureSlice';
 import { SOCKET_EVENTS } from '../constants/backendContract';
+import { normalizeTrade } from '../services/tradeService';
+import { receiveTradeUpdate, receiveTradeSettled } from '../store/slices/tradingSlice';
 
 const sharedMarketSocket = createMarketSocket();
 
@@ -61,12 +63,26 @@ function useMarketSocket() {
       dispatch(updateMarketCandle(data));
     };
 
+    const handleTradeUpdate = (data) => {
+      const trade = normalizeTrade(data?.trade ?? data);
+      if (!trade?.id) return;
+      dispatch(receiveTradeUpdate(trade));
+    };
+
+    const handleTradeSettled = (data) => {
+      const trade = normalizeTrade(data?.trade ?? data);
+      if (!trade?.id) return;
+      dispatch(receiveTradeSettled(trade));
+    };
+
     marketSocket.on('connect', handleConnect);
     marketSocket.on('disconnect', handleDisconnect);
     marketSocket.on('connect_error', handleError);
     marketSocket.on(SOCKET_EVENTS.ACCOUNT_BALANCE, handleAccountBalance);
     marketSocket.on(SOCKET_EVENTS.EXPOSURE_UPDATE, handleExposureUpdate);
     marketSocket.on(SOCKET_EVENTS.MARKET_CANDLE, handleCandleUpdate);
+    marketSocket.on(SOCKET_EVENTS.TRADE_UPDATE, handleTradeUpdate);
+    marketSocket.on(SOCKET_EVENTS.TRADE_SETTLED, handleTradeSettled);
 
     if (marketSocket.connected) {
       handleConnect();
@@ -82,6 +98,8 @@ function useMarketSocket() {
       marketSocket.off(SOCKET_EVENTS.ACCOUNT_BALANCE, handleAccountBalance);
       marketSocket.off(SOCKET_EVENTS.EXPOSURE_UPDATE, handleExposureUpdate);
       marketSocket.off(SOCKET_EVENTS.MARKET_CANDLE, handleCandleUpdate);
+      marketSocket.off(SOCKET_EVENTS.TRADE_UPDATE, handleTradeUpdate);
+      marketSocket.off(SOCKET_EVENTS.TRADE_SETTLED, handleTradeSettled);
 
       activeSocketUsers = Math.max(0, activeSocketUsers - 1);
 
@@ -102,3 +120,4 @@ function useMarketSocket() {
 }
 
 export default useMarketSocket;
+

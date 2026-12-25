@@ -1,13 +1,13 @@
-import { Activity, ArrowDownRight, ArrowUpRight, Clock3, ExternalLink } from 'lucide-react';
+﻿import { Activity, ArrowDownRight, ArrowUpRight, Clock3, ExternalLink } from 'lucide-react';
 
 import TradeCountdown from './TradeCountdown';
 
 function formatExpiry(expiryAt) {
-  if (!expiryAt) return '—';
+  if (!expiryAt) return 'â€”';
 
   const date = new Date(expiryAt);
 
-  if (Number.isNaN(date.getTime())) return '—';
+  if (Number.isNaN(date.getTime())) return 'â€”';
 
   return date.toLocaleTimeString([], {
     hour: '2-digit',
@@ -18,12 +18,12 @@ function formatExpiry(expiryAt) {
 
 function formatPrice(value) {
   if (value === null || value === undefined || value === '') {
-    return '—';
+    return 'â€”';
   }
 
   const number = Number(value);
 
-  if (!Number.isFinite(number)) return '—';
+  if (!Number.isFinite(number)) return 'â€”';
 
   return number.toLocaleString('en-US', {
     minimumFractionDigits: 2,
@@ -31,7 +31,7 @@ function formatPrice(value) {
   });
 }
 
-function OpenTrades({ trades = [], loading = false, onTradeSelect, onTradeExpire }) {
+function OpenTrades({ trades = [], loading = false, onTradeSelect }) {
   return (
     <section className="overflow-hidden rounded-xl border border-[#293442] bg-[#121821]">
       <div className="flex items-center justify-between border-b border-[#293442] px-4 py-4">
@@ -84,14 +84,14 @@ function OpenTrades({ trades = [], loading = false, onTradeSelect, onTradeExpire
                     </div>
 
                     <div>
-                      <p className="text-sm font-semibold text-white">{trade.asset || '—'}</p>
+                      <p className="text-sm font-semibold text-white">{trade.asset || 'â€”'}</p>
 
                       <p
                         className={`mt-1 text-[10px] font-semibold ${
                           isBuy ? 'text-emerald-400' : 'text-red-400'
                         }`}
                       >
-                        {trade.direction || '—'}
+                        {trade.direction || 'â€”'}
                       </p>
                     </div>
                   </div>
@@ -99,7 +99,7 @@ function OpenTrades({ trades = [], loading = false, onTradeSelect, onTradeExpire
                   <div>
                     <p className="text-[10px] text-gray-500">Investment</p>
                     <p className="mt-1 text-sm font-medium text-white">
-                      {trade.amount ?? '—'} {trade.currency || ''}
+                      {trade.amount ?? 'â€”'} {trade.currency || ''}
                     </p>
                   </div>
 
@@ -136,10 +136,7 @@ function OpenTrades({ trades = [], loading = false, onTradeSelect, onTradeExpire
                   </div>
                 </div>
 
-                <TradeCountdown
-                  expiryAt={trade.expiryAt}
-                  onExpire={() => onTradeExpire?.(trade.id)}
-                />
+                <TradeCountdown expiryAt={trade.expiryAt} />
               </div>
             );
           })}
@@ -150,3 +147,4 @@ function OpenTrades({ trades = [], loading = false, onTradeSelect, onTradeExpire
 }
 
 export default OpenTrades;
+

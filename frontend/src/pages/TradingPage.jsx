@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { RefreshCw, Wifi, WifiOff } from 'lucide-react';
 
@@ -17,12 +17,13 @@ import useLivePrice from '../hooks/useLivePrice';
 import useMarketAssets from '../hooks/useMarketAssets';
 import useAccountBalance from '../hooks/useAccountBalance';
 import useOpenTrades from '../hooks/useOpenTrades';
+import { fetchExposureSnapshot } from '../store/slices/exposureSlice';
 
 import {
   setSelectedAsset as setSelectedAssetAction,
   setSelectedTimeframe as setSelectedTimeframeAction,
-  addDemoTrade as addDemoTradeAction,
-  settleDemoTrade as settleDemoTradeAction,
+  executeTradeRequest,
+  clearTradeResult,
   selectTradeMarkers,
 } from '../store/slices/tradingSlice';
 
@@ -30,10 +31,21 @@ function TradingPage() {
   const dispatch = useDispatch();
 
   const selectedAsset = useSelector((state) => state.trading.selectedAsset);
+  const exposureSnapshot = useSelector((state) => state.exposure.snapshot);
+
+  useEffect(() => {
+    dispatch(fetchExposureSnapshot());
+  }, [dispatch]);
+
+  const payoutPercentage = exposureSnapshot?.payoutRate != null
+    ? Number(exposureSnapshot.payoutRate) * 100
+    : undefined;
 
   const selectedTimeframe = useSelector((state) => state.trading.selectedTimeframe);
 
-  const openTrades = useSelector((state) => state.trading.openTrades);
+  const openTrades = useSelector((state) => state.trading.remoteOpenTrades);
+  const executionLoading = useSelector((state) => state.trading.executionLoading);
+  const latestSettledTrade = useSelector((state) => state.trading.latestSettledTrade);
 
   const tradeMarkers = useSelector(selectTradeMarkers);
 
@@ -41,12 +53,6 @@ function TradingPage() {
 
   const setSelectedTimeframe = (value) => dispatch(setSelectedTimeframeAction(value));
 
-  const addDemoTrade = (details) => dispatch(addDemoTradeAction(details));
-
-  const settleDemoTrade = (tradeId, settlement) =>
-    dispatch(settleDemoTradeAction(tradeId, settlement));
-
-  const [selectedResult, setSelectedResult] = useState(null);
 
   const {
     candles,
@@ -57,102 +63,25 @@ function TradingPage() {
 
   const { assets: marketAssets } = useMarketAssets();
   const liveMarket = useLivePrice(selectedAsset);
-  const { balance: accountBalance, currency: accountCurrency } = useAccountBalance();
-  const { trades: backendOpenTrades, loading: backendTradesLoading, error: backendTradesError } = useOpenTrades();
+  const { balance: accountBalance, currency: accountCurrency, refreshBalance } = useAccountBalance();
+  const { trades: backendOpenTrades, loading: backendTradesLoading, error: backendTradesError, refreshTrades } = useOpenTrades();
   const marketConnected = liveMarket.connected;
 
-  // Create a clearly labelled demo trade.
-  const handleTradeIntent = (tradeDetails) => {
-    const latestCandle = candles[candles.length - 1];
-    const entryPrice = Number(latestCandle?.close);
+  // Submit trade execution to the backend.
+  const handleTradeIntent = async (tradeDetails) => {
+    const result = await dispatch(executeTradeRequest(tradeDetails)).unwrap();
 
-    if (!latestCandle || !Number.isFinite(entryPrice) || entryPrice <= 0) {
-      console.warn('Demo trade could not be created: valid market price unavailable.');
-      return;
-    }
+    await Promise.all([
+      refreshTrades(),
+      refreshBalance(),
+    ]);
 
-    const openedAt = new Date();
-    const expiryAt = new Date(openedAt.getTime() + tradeDetails.duration * 1000);
-
-    addDemoTrade({
-      ...tradeDetails,
-      entryPrice,
-      markerTime: latestCandle.time,
-      openedAt: openedAt.toISOString(),
-      expiryAt: expiryAt.toISOString(),
-      settlementType: 'SIMULATED',
-    });
+    return result;
   };
-
-  // Simulate settlement when the countdown expires.
-  const handleTradeExpire = (tradeId) => {
-    const trade = openTrades.find((item) => item.id === tradeId);
-
-    if (!trade || trade.status !== 'OPEN') {
-      return null;
-    }
-
-    const entryPrice = Number(trade.entryPrice);
-
-    if (!Number.isFinite(entryPrice) || entryPrice <= 0) {
-      return null;
-    }
-
-    const movementPercentage = 0.0001 + Math.random() * 0.0004;
-    const movementDirection = Math.random() < 0.5 ? -1 : 1;
-
-    const exitPrice = Number(
-      (entryPrice * (1 + movementPercentage * movementDirection)).toFixed(8)
-    );
-
-    const isBuy = trade.direction === 'BUY';
-    const isWin = isBuy ? exitPrice > entryPrice : exitPrice < entryPrice;
-
-    const result = isWin ? 'WIN' : 'LOSS';
-
-    const payout = Number(trade.payoutPercentage);
-
-    const hasValidPayout = Number.isFinite(payout) && payout >= 0 && payout <= 1000;
-
-    const profitLoss = isWin
-      ? hasValidPayout
-        ? Number(((trade.amount * payout) / 100).toFixed(2))
-        : null
-      : -Number(trade.amount);
-
-    const settlement = {
-      exitPrice,
-      result,
-      profitLoss,
-      settlementType: 'SIMULATED',
-      closedAt: new Date().toISOString(),
-    };
-
-    // Build the completed trade for the result panel.
-    const completedTrade = {
-      ...trade,
-      ...settlement,
-      status: 'COMPLETED',
-    };
-
-    // Update Redux state.
-    settleDemoTrade(tradeId, settlement);
-
-    // Display the completed trade result.
-    setSelectedResult(completedTrade);
-
-    return completedTrade;
-  };
-
   const handleRefresh = () => {
     refreshCandles();
   };
 
-  const handleTradeSelect = (trade) => {
-    if (trade?.result) {
-      setSelectedResult(trade);
-    }
-  };
 
   return (
     <div className="min-h-screen bg-[#0b0e14] p-3 text-white sm:p-4 lg:p-5">
@@ -206,7 +135,17 @@ function TradingPage() {
             </div>
 
             <div className="mt-4 border-t border-[#252e3a] pt-3">
-              <ChartInfoBar asset={selectedAsset} loading={marketLoading} />
+              <ChartInfoBar
+                asset={selectedAsset}
+                candle={candles.length > 0 ? candles[candles.length - 1] : null}
+                currentPrice={liveMarket.price}
+                priceChange={
+                  liveMarket.price != null && liveMarket.previousPrice != null
+                    ? liveMarket.price - liveMarket.previousPrice
+                    : null
+                }
+                loading={marketLoading || liveMarket.loading}
+              />
             </div>
           </section>
 
@@ -265,16 +204,18 @@ function TradingPage() {
 
             <OpenTrades
               trades={openTrades}
-              loading={false}
-              onTradeSelect={handleTradeSelect}
-              onTradeExpire={handleTradeExpire}
+              loading={backendTradesLoading}
+
             />
           </section>
 
           {/* Latest Completed Result */}
-          {selectedResult && (
+          {latestSettledTrade && (
             <div className="min-w-0">
-              <TradeResult trade={selectedResult} onClose={() => setSelectedResult(null)} />
+              <TradeResult
+                trade={latestSettledTrade}
+                onClose={() => dispatch(clearTradeResult())}
+              />
             </div>
           )}
 
@@ -292,7 +233,7 @@ function TradingPage() {
 
                 <p className="mt-1 text-xs leading-relaxed text-[#8994a5]">
                   {marketConnected
-                    ? 'Market connection established. Live market updates will appear when data is received.'
+                    ? 'Demo market connection established. Simulated price updates will appear when data is received.'
                     : marketError
                       ? 'The market data API could not provide historical candles. Check the backend connection.'
                       : marketLoading
@@ -319,14 +260,15 @@ function TradingPage() {
           <TradingPanel
             balance={accountBalance}
             currency={accountCurrency}
+            payoutPercentage={payoutPercentage}
             openTrades={openTrades}
             tradesLoading={false}
-            submitting={false}
+            submitting={executionLoading}
             selectedAsset={selectedAsset}
             onAssetChange={setSelectedAsset}
                   assets={marketAssets}
             onTradeIntent={handleTradeIntent}
-            onTradeExpire={handleTradeExpire}
+
             showOpenTrades={false}
           />
         </div>
@@ -336,3 +278,7 @@ function TradingPage() {
 }
 
 export default TradingPage;
+
+
+
+

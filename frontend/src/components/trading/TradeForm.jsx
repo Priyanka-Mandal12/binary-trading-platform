@@ -1,4 +1,4 @@
-import { useState } from 'react';
+﻿import { useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { AlertCircle, ShieldCheck } from 'lucide-react';
 
@@ -30,7 +30,7 @@ function TradeForm({
 
   const [error, setError] = useState('');
 
-  const handleTrade = (direction) => {
+  const handleTrade = async (direction) => {
     setError('');
 
     const investment = Number(amount);
@@ -60,13 +60,21 @@ function TradeForm({
       return;
     }
 
-    onTradeIntent({
-      asset: selectedAsset,
-      amount: investment,
-      duration: Number(duration),
-      direction,
-      currency,
-    });
+    try {
+      await onTradeIntent({
+        asset: selectedAsset,
+        amount: investment,
+        duration: Number(duration),
+        direction,
+        currency,
+      });
+    } catch (requestError) {
+      setError(
+        typeof requestError === 'string'
+          ? requestError
+          : requestError?.message || 'Unable to submit trade. Please try again.'
+      );
+    }
   };
 
   return (
@@ -136,3 +144,4 @@ function TradeForm({
 }
 
 export default TradeForm;
+

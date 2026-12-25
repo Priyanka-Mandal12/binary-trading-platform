@@ -33,13 +33,30 @@ export function generateHistoricalCandles(
 
   const interval = timeframeToMilliseconds(timeframe);
   const now = Date.now();
+  const currentBucket = Math.floor(now / interval) * interval;
   const candles = [];
+
+  const symbolSeed = [...symbol].reduce(
+    (seed, character) => seed + character.charCodeAt(0),
+    0
+  );
+
+  const phase = (symbolSeed % 100) / 100 * Math.PI * 2;
+  const frequency = 1.35 + (symbolSeed % 7) * 0.11;
+  const amplitude = 0.00045 + (symbolSeed % 5) * 0.0001;
 
   let previousClose = asset.price * 0.998;
 
   for (let i = count - 1; i >= 0; i--) {
-    const time = Math.floor((now - i * interval) / 1000);
-    const variation = Math.sin(i * 1.71) * asset.price * 0.0008;
+    const bucket = currentBucket - i * interval;
+    const time = Math.floor(bucket / 1000);
+
+    const variation =
+      (
+        Math.sin(i * frequency + phase) +
+        Math.cos(i * 0.73 + phase * 1.7) * 0.35
+      ) * asset.price * amplitude;
+
     const open = previousClose;
     const close = Math.max(0.00001, open + variation);
     const high = Math.max(open, close) + asset.price * 0.0002;
@@ -95,3 +112,5 @@ export function updateCandle(priceUpdate, timeframe = "1m") {
 
   return formatted;
 }
+
+

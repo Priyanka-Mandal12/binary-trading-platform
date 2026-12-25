@@ -59,7 +59,7 @@ function LivePriceDisplay({
     <div className="rounded-xl border border-[#252e3a] bg-[#121821] p-4">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="text-xs text-[#8994a5]">Live Market Price</p>
+          <p className="text-xs text-[#8994a5]">Simulated Market Price</p>
 
           <p className="mt-1 text-sm font-semibold text-white">{asset}</p>
         </div>
@@ -88,7 +88,7 @@ function LivePriceDisplay({
             </p>
           )}
 
-          <p className="mt-1 text-xs text-[#778395]">Latest available market price</p>
+          <p className="mt-1 text-xs text-[#778395]">Latest simulated market price</p>
         </div>
 
         <div

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+﻿import { useEffect, useRef, useState } from 'react';
 import { createChart, CandlestickSeries, ColorType } from 'lightweight-charts';
 import { ZoomIn, ZoomOut, Maximize2, RotateCcw } from 'lucide-react';
 
@@ -190,10 +190,17 @@ function TradingChart({
         (candle, index, array) => index === 0 || candle.time !== array[index - 1].time
       );
 
+      const timeScale = chart.timeScale();
+      const previousRange = timeScale.getVisibleLogicalRange();
+
       series.setData(uniqueData);
 
       if (uniqueData.length > 0) {
-        chart.timeScale().fitContent();
+        if (previousRange) {
+          timeScale.setVisibleLogicalRange(previousRange);
+        } else {
+          timeScale.fitContent();
+        }
       }
     } catch (error) {
       console.error('Unable to update chart data:', error);
@@ -247,7 +254,7 @@ function TradingChart({
           <div>
             <h2 className="text-sm font-semibold text-white">Price Chart</h2>
             <p className="mt-1 text-xs text-[#8994a5]">
-              {asset} Â· {timeframe} Â· Candlestick
+              {asset} Ã‚Â· {timeframe} Ã‚Â· Candlestick
             </p>
           </div>
 
@@ -333,3 +340,4 @@ function TradingChart({
 }
 
 export default TradingChart;
+

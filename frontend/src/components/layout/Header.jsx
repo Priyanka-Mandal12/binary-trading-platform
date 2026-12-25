@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 
 import { logoutUser } from '../../store/slices/authSlice';
+import useAccountBalance from '../../hooks/useAccountBalance';
 
 function Header() {
   const [profileOpen, setProfileOpen] = useState(false);
@@ -24,6 +25,16 @@ function Header() {
   const navigate = useNavigate();
 
   const { user, isAuthenticated, loading } = useSelector((state) => state.auth);
+  const { balance, currency, loading: balanceLoading } = useAccountBalance();
+
+  const formattedBalance =
+    balance != null && Number.isFinite(Number(balance))
+      ? new Intl.NumberFormat('en-US', {
+          style: 'currency',
+          currency: currency || 'USD',
+          maximumFractionDigits: 2,
+        }).format(Number(balance))
+      : 'Unavailable';
 
   const logoutLoading = loading.logout;
 
@@ -71,7 +82,7 @@ function Header() {
 
             <div>
               <p className="text-[10px] text-gray-500">Account Balance</p>
-              <p className="text-sm font-semibold text-white">—</p>
+              <p className="text-sm font-semibold text-white">{balanceLoading ? 'Loading...' : formattedBalance}</p>
             </div>
           </div>
 

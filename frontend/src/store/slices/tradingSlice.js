@@ -74,6 +74,7 @@ const initialState = {
 
   executionLoading: false,
   tradeResult: null,
+  latestSettledTrade: null,
   executionError: null,
 };
 
@@ -141,8 +142,31 @@ const tradingSlice = createSlice({
       }),
     },
 
+    receiveTradeUpdate: (state, action) => {
+      const trade = action.payload?.trade ?? action.payload;
+      if (!trade?.id || trade.status !== 'OPEN') return;
+
+      const existingIndex = state.remoteOpenTrades.findIndex((item) => item.id === trade.id);
+
+      if (existingIndex >= 0) {
+        state.remoteOpenTrades[existingIndex] = trade;
+      } else {
+        state.remoteOpenTrades.unshift(trade);
+      }
+    },
+
+    receiveTradeSettled: (state, action) => {
+      const trade = action.payload?.trade ?? action.payload;
+      if (!trade?.id) return;
+
+      state.remoteOpenTrades = state.remoteOpenTrades.filter((item) => item.id !== trade.id);
+      state.latestSettledTrade = trade;
+      state.tradeResult = trade;
+    },
+
     clearTradeResult: (state) => {
       state.tradeResult = null;
+      state.latestSettledTrade = null;
       state.executionError = null;
     },
   },
@@ -184,11 +208,13 @@ export const {
   setTradeDuration,
   addDemoTrade,
   settleDemoTrade,
+  receiveTradeUpdate,
+  receiveTradeSettled,
   clearTradeResult,
 } = tradingSlice.actions;
 
 export const selectTradeMarkers = (state) =>
-  [...state.trading.openTrades, ...state.trading.completedTrades]
+  [...state.trading.remoteOpenTrades, ...state.trading.openTrades, ...state.trading.completedTrades]
     .filter((trade) => trade.markerTime !== undefined && trade.markerTime !== null)
     .map((trade) => ({
       id: trade.id,
@@ -198,3 +224,4 @@ export const selectTradeMarkers = (state) =>
     }));
 
 export default tradingSlice.reducer;
+

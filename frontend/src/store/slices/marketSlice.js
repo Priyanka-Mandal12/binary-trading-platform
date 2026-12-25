@@ -1,6 +1,5 @@
-import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
+﻿import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import marketService from '../../services/marketService';
-import demoMarketService from '../../services/demoMarketService';
 
 const getErrorMessage = (error, fallback) =>
   error.response?.data?.message || error.message || fallback;
@@ -45,34 +44,12 @@ export const fetchMarketCandles = createAsyncThunk(
         warning: null,
       };
     } catch (error) {
-      try {
-        const demoResponse = await demoMarketService.getCandles({
-          asset,
-          timeframe,
-          from,
-          to,
-        });
-
-        if (!Array.isArray(demoResponse?.candles) || demoResponse.candles.length === 0) {
-          throw new Error('Demo market data is unavailable.');
-        }
-
-        return {
-          asset,
-          timeframe,
-          candles: demoResponse.candles,
-          dataSource: 'demo',
-          warning: getErrorMessage(error, 'Backend market data is unavailable.'),
-        };
-      } catch (demoError) {
-        return rejectWithValue(
-          getErrorMessage(demoError, 'Unable to load market candles.')
-        );
-      }
+      return rejectWithValue(
+        getErrorMessage(error, 'Unable to load backend market candles.')
+      );
     }
   }
 );
-
 const initialState = {
   assets: [],
   candles: [],
@@ -129,7 +106,7 @@ const marketSlice = createSlice({
     updateMarketCandle: (state, action) => {
       const { asset, timeframe, candle } = action.payload || {};
       const normalize = (value) =>
-        String(value || '').replace(/[\/\s_-]/g, '').toUpperCase();
+        String(value || '').replace(/[\u002f\s_-]/g, '').toUpperCase();
 
       if (
         !state.selectedMarket ||

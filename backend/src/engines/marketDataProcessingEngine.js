@@ -1,4 +1,4 @@
-﻿import { ASSETS, marketState } from "../data/demoMarket.js";
+import { ASSETS, marketState } from "../data/demoMarket.js";
 
 export function getMarketAssets() {
   return ASSETS.map(({ symbol, name, precision }) => ({
@@ -25,7 +25,17 @@ export function getMarketPrice(symbol) {
 }
 
 // Demo prices move independently of customer positions and platform exposure.
-export function processMarketTick() {
+export function processMarketTick(exposureSnapshot) {
+  if (
+    !exposureSnapshot ||
+    !Number.isFinite(exposureSnapshot.buyInvestment) ||
+    !Number.isFinite(exposureSnapshot.sellInvestment)
+  ) {
+    throw new Error("A valid platform exposure snapshot is required");
+  }
+
+  // Exposure is received as Engine 1 context only.
+  // It must never influence simulated market price movement.
   const updates = [];
 
   for (const [symbol, asset] of marketState.entries()) {

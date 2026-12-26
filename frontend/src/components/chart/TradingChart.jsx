@@ -1,4 +1,4 @@
-﻿import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createChart, CandlestickSeries, ColorType } from 'lightweight-charts';
 import { ZoomIn, ZoomOut, Maximize2, RotateCcw } from 'lucide-react';
 
@@ -254,7 +254,7 @@ function TradingChart({
           <div>
             <h2 className="text-sm font-semibold text-white">Price Chart</h2>
             <p className="mt-1 text-xs text-[#8994a5]">
-              {asset} Ã‚Â· {timeframe} Ã‚Â· Candlestick
+              {asset} · {timeframe} · Candlestick
             </p>
           </div>
 

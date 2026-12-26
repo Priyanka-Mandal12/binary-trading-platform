@@ -1,13 +1,13 @@
-﻿import { Activity, ArrowDownRight, ArrowUpRight, Clock3, ExternalLink } from 'lucide-react';
+import { Activity, ArrowDownRight, ArrowUpRight, Clock3, ExternalLink } from 'lucide-react';
 
 import TradeCountdown from './TradeCountdown';
 
 function formatExpiry(expiryAt) {
-  if (!expiryAt) return 'â€”';
+  if (!expiryAt) return '—';
 
   const date = new Date(expiryAt);
 
-  if (Number.isNaN(date.getTime())) return 'â€”';
+  if (Number.isNaN(date.getTime())) return '—';
 
   return date.toLocaleTimeString([], {
     hour: '2-digit',
@@ -18,12 +18,12 @@ function formatExpiry(expiryAt) {
 
 function formatPrice(value) {
   if (value === null || value === undefined || value === '') {
-    return 'â€”';
+    return '—';
   }
 
   const number = Number(value);
 
-  if (!Number.isFinite(number)) return 'â€”';
+  if (!Number.isFinite(number)) return '—';
 
   return number.toLocaleString('en-US', {
     minimumFractionDigits: 2,
@@ -84,14 +84,14 @@ function OpenTrades({ trades = [], loading = false, onTradeSelect }) {
                     </div>
 
                     <div>
-                      <p className="text-sm font-semibold text-white">{trade.asset || 'â€”'}</p>
+                      <p className="text-sm font-semibold text-white">{trade.asset || '—'}</p>
 
                       <p
                         className={`mt-1 text-[10px] font-semibold ${
                           isBuy ? 'text-emerald-400' : 'text-red-400'
                         }`}
                       >
-                        {trade.direction || 'â€”'}
+                        {trade.direction || '—'}
                       </p>
                     </div>
                   </div>
@@ -99,7 +99,7 @@ function OpenTrades({ trades = [], loading = false, onTradeSelect }) {
                   <div>
                     <p className="text-[10px] text-gray-500">Investment</p>
                     <p className="mt-1 text-sm font-medium text-white">
-                      {trade.amount ?? 'â€”'} {trade.currency || ''}
+                      {trade.amount ?? '—'} {trade.currency || ''}
                     </p>
                   </div>
 

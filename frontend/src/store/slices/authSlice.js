@@ -8,6 +8,13 @@ const getErrorMessage = (error, fallback) =>
 export const fetchCurrentUser = createAsyncThunk(
   'auth/fetchCurrentUser',
   async (_, { rejectWithValue }) => {
+    if (!authService.hasSessionToken()) {
+      return rejectWithValue({
+        message: 'No active session.',
+        unauthenticated: true,
+      });
+    }
+
     try {
       const response = await authService.getCurrentUser();
       return response.user ?? response;
@@ -216,7 +223,10 @@ const authSlice = createSlice({
 
       .addCase(logoutUser.rejected, (state, action) => {
         state.loading.logout = false;
-        state.error = action.payload || 'Logout failed.';
+        state.user = null;
+        state.isAuthenticated = false;
+        state.successMessage = null;
+        state.error = action.payload || 'Logout request failed. Local session cleared.';
       })
 
       // Forgot password

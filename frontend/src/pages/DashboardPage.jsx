@@ -1,4 +1,4 @@
-﻿import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { Clock3 } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -285,7 +285,7 @@ function DashboardPage() {
             to="/"
             className="text-xs font-medium text-[#60a5fa] transition hover:text-blue-400"
           >
-            Go to Trading â†’
+            Go to Trading →
           </Link>
         </div>
 
@@ -318,7 +318,7 @@ function DashboardPage() {
 
                 <div className="mt-3 flex flex-wrap justify-between gap-2 border-t border-[#252e3a] pt-3 text-xs">
                   <span className="text-[#8994a5]">Entry price: {trade.entryPrice}</span>
-                  <span className="text-[#8994a5]">Demo trade Â· Open</span>
+                  <span className="text-[#8994a5]">Demo trade · Open</span>
                 </div>
               </div>
             ))}
@@ -362,7 +362,7 @@ function DashboardPage() {
             to="/history"
             className="text-xs font-medium text-[#60a5fa] transition hover:text-blue-400"
           >
-            View all â†’
+            View all →
           </Link>
         </div>
 

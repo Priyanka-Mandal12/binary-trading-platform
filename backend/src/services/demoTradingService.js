@@ -1,164 +1,447 @@
-﻿import { randomUUID } from "node:crypto";
-import { marketState } from "../data/demoMarket.js";
-import { DEMO_PAYOUT_RATE } from "../data/demoMarket.js";
+import { randomUUID } from "node:crypto";
+import mongoose from "mongoose";
+import { isDemoMarketEnabled } from "../config/demoMode.js";
 
-export const demoAccount = {
-  id: "demo-user-001",
-  name: "Demo Trader",
-  email: "demo@example.com",
-  currency: "USD",
-  balance: 10000,
-  initialBalance: 10000
-};
+import { marketState, DEMO_PAYOUT_RATE } from "../data/demoMarket.js";
+import TradingAccount from "../models/TradingAccount.js";
+import Trade from "../models/Trade.js";
+import Transaction from "../models/Transaction.js";
+import User from "../models/User.js";
 
-export const trades = [];
-export const transactions = [];
+const roundMoney = (value) => Number(Number(value).toFixed(2));
 
-function recordTransaction(type, amount, description, tradeId = null) {
-  transactions.unshift({
-    id: randomUUID(),
-    type,
-    amount,
-    description,
-    tradeId,
-    balance: Number(demoAccount.balance.toFixed(2)),
-    timestamp: Date.now()
-  });
+function serviceError(message, status = 400) {
+  const error = new Error(message);
+  error.status = status;
+  return error;
+}
+function requireMarketData() {
+  if (!isDemoMarketEnabled()) {
+    throw serviceError(
+      "Verified market data is unavailable. Demo trading is temporarily disabled.",
+      503
+    );
+  }
 }
 
-export function createTrade(payload = {}) {
-  const direction = String(payload.direction || payload.side || "").toUpperCase();
+function publicTrade(trade, includeOwner = false) {
+  const value = trade.toObject
+    ? trade.toObject()
+    : { ...trade };
+
+  if (!includeOwner) {
+    delete value.userId;
+  } else if (value.userId) {
+    value.userId = value.userId.toString();
+  }
+
+  delete value._id;
+  return value;
+}
+
+export async function getAccountBalance(userId) {
+  const account = await TradingAccount.findOne({ userId }).lean();
+
+  if (!account) {
+    throw serviceError("Demo trading account not found.", 404);
+  }
+
+  return {
+    balance: roundMoney(account.balance),
+    currency: account.currency,
+    demo: true
+  };
+}
+
+export async function getAccountProfile(userId) {
+  const [user, account] = await Promise.all([
+    User.findById(userId).lean(),
+    TradingAccount.findOne({ userId }).lean()
+  ]);
+
+  if (!user || !account) {
+    throw serviceError("Account profile not found.", 404);
+  }
+
+  return {
+    id: user._id.toString(),
+    name: user.fullName,
+    fullName: user.fullName,
+    email: user.email,
+    phone: user.phone,
+    currency: account.currency,
+    balance: roundMoney(account.balance),
+    initialBalance: account.initialBalance,
+    demo: true
+  };
+}
+
+export async function updateDemoProfile(userId, payload = {}) {
+  const updates = {};
+
+  if (typeof payload.fullName === "string" ||
+      typeof payload.name === "string") {
+    const fullName = String(payload.fullName ?? payload.name).trim();
+
+    if (!fullName || fullName.length > 100) {
+      throw serviceError("Name must contain between 1 and 100 characters.");
+    }
+
+    updates.fullName = fullName;
+  }
+
+  if (typeof payload.email === "string") {
+    const email = payload.email.trim().toLowerCase();
+
+    if (
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
+      email.length > 254
+    ) {
+      throw serviceError("Please provide a valid email address.");
+    }
+
+    updates.email = email;
+  }
+
+  if (typeof payload.phone === "string") {
+    const phone = payload.phone.trim();
+
+    if (phone.length > 30) {
+      throw serviceError("Phone number must not exceed 30 characters.");
+    }
+
+    updates.phone = phone;
+  }
+
+  try {
+    const user = await User.findByIdAndUpdate(
+      userId,
+      { $set: updates },
+      { returnDocument: "after", runValidators: true }
+    );
+
+    if (!user) {
+      throw serviceError("User not found.", 404);
+    }
+
+    return getAccountProfile(userId);
+  } catch (error) {
+    if (error.code === 11000) {
+      throw serviceError("An account with this email already exists.", 409);
+    }
+
+    throw error;
+  }
+}
+
+export async function createTrade(userId, payload = {}) {
+  requireMarketData();
+  const direction = String(
+    payload.direction || payload.side || ""
+  ).toUpperCase();
+
   const assetSymbol = String(payload.asset || "EURUSD").toUpperCase();
   const amount = Number(payload.amount ?? payload.investment);
   const duration = Number(payload.duration ?? payload.expiry ?? 60);
 
+  if (!userId) {
+    throw serviceError("Authentication required.", 401);
+  }
+
   if (!["BUY", "SELL"].includes(direction)) {
-    throw new Error("Direction must be BUY or SELL");
+    throw serviceError("Direction must be BUY or SELL");
   }
 
-  if (!Number.isFinite(amount) || amount <= 0 || amount > 10000) {
-    throw new Error("Investment must be between $0.01 and $10,000");
+  if (
+    !Number.isFinite(amount) ||
+    amount <= 0 ||
+    amount > 10000 ||
+    Math.round(amount * 100) !== amount * 100
+  ) {
+    throw serviceError("Investment must be between $0.01 and $10,000 with up to two decimal places");
   }
 
-  if (!Number.isInteger(duration) || duration < 10 || duration > 86400) {
-    throw new Error("Trade duration must be between 10 and 86400 seconds");
+  if (
+    !Number.isInteger(duration) ||
+    duration < 10 ||
+    duration > 86400
+  ) {
+    throw serviceError("Trade duration must be between 10 and 86400 seconds");
   }
 
   const market = marketState.get(assetSymbol);
 
-  if (!market) {
-    throw new Error("Unsupported market asset");
-  }
-
-  if (demoAccount.balance < amount) {
-    throw new Error("Insufficient demo balance");
+  if (!market || !Number.isFinite(market.price) || market.price <= 0) {
+    throw serviceError("Unsupported market asset or unavailable market price");
   }
 
   const now = Date.now();
+  const tradeId = randomUUID();
+  const potentialPayout = roundMoney(amount * (1 + DEMO_PAYOUT_RATE));
 
-  const trade = {
-    id: randomUUID(),
-    asset: assetSymbol,
-    direction,
-    amount,
-    entryPrice: market.price,
-    exitPrice: null,
-    payoutRate: DEMO_PAYOUT_RATE,
-    potentialPayout: Number((amount * (1 + DEMO_PAYOUT_RATE)).toFixed(2)),
-    profit: null,
-    status: "OPEN",
-    result: null,
-    openedAt: now,
-    expiryTime: now + duration * 1000,
-    duration,
-    demo: true
-  };
+  const dbSession = await mongoose.startSession();
 
-  demoAccount.balance = Number((demoAccount.balance - amount).toFixed(2));
-  trades.unshift(trade);
+  try {
+    let createdTrade;
 
-  recordTransaction("TRADE_OPEN", -amount, `Opened ${direction} ${assetSymbol}`, trade.id);
+    await dbSession.withTransaction(async () => {
+      const account = await TradingAccount.findOneAndUpdate(
+        {
+          userId,
+          balance: { $gte: amount },
+          accountType: "DEMO"
+        },
+        {
+          $inc: { balance: -amount }
+        },
+        {
+          returnDocument: "after",
+          session: dbSession
+        }
+      );
 
-  return trade;
+      if (!account) {
+        const existingAccount = await TradingAccount.exists({ userId })
+          .session(dbSession);
+
+        if (!existingAccount) {
+          throw serviceError("Demo trading account not found.", 404);
+        }
+
+        throw serviceError("Insufficient demo balance.");
+      }
+
+      const [trade] = await Trade.create(
+        [{
+          id: tradeId,
+          userId,
+          asset: assetSymbol,
+          direction,
+          amount,
+          entryPrice: market.price,
+          exitPrice: null,
+          payoutRate: DEMO_PAYOUT_RATE,
+          potentialPayout,
+          payout: null,
+          profit: null,
+          status: "OPEN",
+          result: null,
+          openedAt: now,
+          expiryTime: now + duration * 1000,
+          settledAt: null,
+          duration,
+          demo: true
+        }],
+        { session: dbSession }
+      );
+
+      await Transaction.create(
+        [{
+          id: randomUUID(),
+          userId,
+          tradeId,
+          type: "TRADE_OPEN",
+          amount: -amount,
+          description: `Opened ${direction} ${assetSymbol}`,
+          balance: roundMoney(account.balance),
+          timestamp: now
+        }],
+        { session: dbSession }
+      );
+
+      createdTrade = trade;
+    });
+
+    return publicTrade(createdTrade);
+  } finally {
+    await dbSession.endSession();
+  }
 }
 
-export function settleExpiredTrades() {
+export async function settleExpiredTrades() {
+  requireMarketData();
   const now = Date.now();
+
+  const candidates = await Trade.find({
+    status: "OPEN",
+    expiryTime: { $lte: now }
+  })
+    .select("id")
+    .sort({ expiryTime: 1 })
+    .limit(500)
+    .lean();
+
   const settled = [];
 
-  for (const trade of trades) {
-    if (trade.status !== "OPEN" || trade.expiryTime > now) continue;
+  for (const candidate of candidates) {
+    const dbSession = await mongoose.startSession();
 
-    const market = marketState.get(trade.asset);
-    if (!market) continue;
+    try {
+      let settledTrade = null;
 
-    const exitPrice = market.price;
+      await dbSession.withTransaction(async () => {
+        const currentTrade = await Trade.findOne({
+          id: candidate.id,
+          status: "OPEN",
+          expiryTime: { $lte: now }
+        }).session(dbSession);
 
-    let result = "DRAW";
-    let payout = trade.amount;
+        if (!currentTrade) return;
 
-    if (
-      (trade.direction === "BUY" && exitPrice > trade.entryPrice) ||
-      (trade.direction === "SELL" && exitPrice < trade.entryPrice)
-    ) {
-      result = "WIN";
-      payout = trade.potentialPayout;
-    } else if (exitPrice === trade.entryPrice) {
-      result = "DRAW";
-      payout = trade.amount;
-    } else {
-      result = "LOSS";
-      payout = 0;
+        const market = marketState.get(currentTrade.asset);
+
+        if (
+          !market ||
+          !Number.isFinite(market.price) ||
+          market.price <= 0
+        ) {
+          return;
+        }
+
+        const exitPrice = market.price;
+        let result;
+        let payout;
+
+        if (
+          (currentTrade.direction === "BUY" &&
+            exitPrice > currentTrade.entryPrice) ||
+          (currentTrade.direction === "SELL" &&
+            exitPrice < currentTrade.entryPrice)
+        ) {
+          result = "WIN";
+          payout = currentTrade.potentialPayout;
+        } else if (exitPrice === currentTrade.entryPrice) {
+          result = "DRAW";
+          payout = currentTrade.amount;
+        } else {
+          result = "LOSS";
+          payout = 0;
+        }
+
+        payout = roundMoney(payout);
+
+        const updatedTrade = await Trade.findOneAndUpdate(
+          {
+            id: currentTrade.id,
+            status: "OPEN"
+          },
+          {
+            $set: {
+              exitPrice,
+              result,
+              status: "SETTLED",
+              settledAt: now,
+              payout,
+              profit: roundMoney(payout - currentTrade.amount)
+            }
+          },
+          {
+            returnDocument: "after",
+            session: dbSession
+          }
+        );
+
+        if (!updatedTrade) return;
+
+        const account = await TradingAccount.findOneAndUpdate(
+          { userId: currentTrade.userId },
+          { $inc: { balance: payout } },
+          { returnDocument: "after", session: dbSession }
+        );
+
+        if (!account) {
+          throw serviceError(
+            `Trading account missing for trade ${currentTrade.id}.`,
+            500
+          );
+        }
+
+        await Transaction.create(
+          [{
+            id: randomUUID(),
+            userId: currentTrade.userId,
+            tradeId: currentTrade.id,
+            type: `TRADE_${result}`,
+            amount: payout,
+            description: `${result}: ${currentTrade.direction} ${currentTrade.asset}`,
+            balance: roundMoney(account.balance),
+            timestamp: now
+          }],
+          { session: dbSession }
+        );
+
+        settledTrade = updatedTrade;
+      });
+
+      if (settledTrade) {
+        settled.push(publicTrade(settledTrade, true));
+      }
+    } finally {
+      await dbSession.endSession();
     }
-
-    trade.exitPrice = exitPrice;
-    trade.result = result;
-    trade.status = "SETTLED";
-    trade.settledAt = now;
-    trade.payout = Number(payout.toFixed(2));
-    trade.profit = Number((payout - trade.amount).toFixed(2));
-
-    if (payout > 0) {
-      demoAccount.balance = Number((demoAccount.balance + payout).toFixed(2));
-    }
-
-    recordTransaction(
-      `TRADE_${result}`,
-      payout,
-      `${result}: ${trade.direction} ${trade.asset}`,
-      trade.id
-    );
-
-    settled.push(trade);
   }
 
   return settled;
 }
 
-export function getOpenTrades() {
-  return trades.filter((trade) => trade.status === "OPEN");
+export async function getOpenTrades(userId) {
+  const result = await Trade.find({
+    userId,
+    status: "OPEN"
+  })
+    .sort({ openedAt: -1 })
+    .lean();
+
+  return result.map((trade) => publicTrade(trade));
 }
 
-export function getTradeHistory(filters = {}) {
-  let result = trades.filter((trade) => trade.status === "SETTLED");
+export async function getAllOpenTrades() {
+  const result = await Trade.find({
+    status: "OPEN"
+  }).lean();
+
+  return result.map((trade) => publicTrade(trade, true));
+}
+
+export async function getTradeHistory(userId, filters = {}) {
+  const query = {
+    userId,
+    status: "SETTLED"
+  };
 
   if (filters.asset) {
-    result = result.filter((trade) => trade.asset === filters.asset);
+    query.asset = String(filters.asset).toUpperCase();
   }
 
   if (filters.result) {
-    result = result.filter((trade) => trade.result === filters.result);
+    query.result = String(filters.result).toUpperCase();
   }
 
-  return result;
+  const limit = Math.max(
+    1,
+    Math.min(Number(filters.limit) || 200, 500)
+  );
+
+  const result = await Trade.find(query)
+    .sort({ settledAt: -1 })
+    .limit(limit)
+    .lean();
+
+  return result.map((trade) => publicTrade(trade));
 }
 
-export function getTradeById(id) {
-  return trades.find((trade) => trade.id === id) || null;
+export async function getTradeById(id, userId) {
+  const trade = await Trade.findOne({ id, userId }).lean();
+
+  return trade ? publicTrade(trade) : null;
 }
 
-export function getTradeStatistics() {
-  const settled = getTradeHistory();
+export async function getTradeStatistics(userId) {
+  const settled = await Trade.find({
+    userId,
+    status: "SETTLED"
+  }).lean();
+
   const wins = settled.filter((trade) => trade.result === "WIN");
   const losses = settled.filter((trade) => trade.result === "LOSS");
 
@@ -170,33 +453,26 @@ export function getTradeStatistics() {
     winRate: settled.length
       ? Number(((wins.length / settled.length) * 100).toFixed(2))
       : 0,
-    totalProfit: Number(
-      settled.reduce((sum, trade) => sum + trade.profit, 0).toFixed(2)
+    totalProfit: roundMoney(
+      settled.reduce((sum, trade) => sum + trade.profit, 0)
     ),
     currency: "USD"
   };
 }
 
-export function getAccountTransactions(filters = {}) {
-  let result = transactions;
+export async function getAccountTransactions(userId, filters = {}) {
+  const limit = Math.max(
+    1,
+    Math.min(Number(filters.limit) || 50, 200)
+  );
 
-  if (filters.limit) {
-    result = result.slice(0, Math.max(1, Math.min(Number(filters.limit) || 50, 200)));
-  }
-
-  return result;
+  return Transaction.find({ userId })
+    .sort({ timestamp: -1 })
+    .limit(limit)
+    .select("-_id -userId")
+    .lean();
 }
 
-export function updateDemoProfile(payload = {}) {
-  if (typeof payload.name === "string" && payload.name.trim()) {
-    demoAccount.name = payload.name.trim();
-  }
-
-  if (typeof payload.email === "string" && payload.email.trim()) {
-    demoAccount.email = payload.email.trim();
-  }
-
-  return { ...demoAccount };
+export async function getPlatformExposureTrades() {
+  return getAllOpenTrades();
 }
-
-recordTransaction("DEMO_INITIAL_BALANCE", 10000, "Initial virtual demo balance");

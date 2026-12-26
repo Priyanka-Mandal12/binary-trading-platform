@@ -36,7 +36,7 @@ function LoginPage() {
         })
       ).unwrap();
 
-      navigate('/dashboard', { replace: true });
+      navigate('/', { replace: true });
     } catch {
       // Redux stores and displays the authentication error.
     }
@@ -77,7 +77,7 @@ function LoginPage() {
           </div>
 
           <p className="relative z-10 text-xs text-[#778da9]">
-            © {new Date().getFullYear()} TRADEX. All rights reserved.
+            Â© {new Date().getFullYear()} TRADEX. All rights reserved.
           </p>
         </div>
 
@@ -212,7 +212,7 @@ function LoginPage() {
 
             <div className="mt-8 border-t border-[#252e3a] pt-5 text-center">
               <Link to="/" className="text-xs text-[#8994a5] transition hover:text-white">
-                ← Back to Trading Platform
+                â† Back to Trading Platform
               </Link>
             </div>
           </div>

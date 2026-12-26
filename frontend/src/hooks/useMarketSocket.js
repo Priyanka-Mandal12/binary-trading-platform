@@ -1,4 +1,4 @@
-﻿import { useEffect } from 'react';
+import { useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { createMarketSocket } from '../services/socketService';
 import {
@@ -23,9 +23,20 @@ function useMarketSocket() {
   const dispatch = useDispatch();
   const { status, error } = useSelector((state) => state.market.socket);
   const selectedMarket = useSelector((state) => state.market.selectedMarket);
+  const isAuthenticated = useSelector((state) => state.auth.isAuthenticated);
 
   useEffect(() => {
     const marketSocket = sharedMarketSocket;
+
+    if (!isAuthenticated) {
+      if (activeSocketUsers === 0 && marketSocket.connected) {
+        marketSocket.disconnect();
+      }
+
+      dispatch(setMarketSocketStatus('disconnected'));
+      return undefined;
+    }
+
     activeSocketUsers += 1;
 
     const handleConnect = () => {
@@ -42,12 +53,9 @@ function useMarketSocket() {
 
     const handleAccountBalance = (data) => {
       if (!data || typeof data !== 'object') return;
-
       const balance = Number(data.balance);
       if (!Number.isFinite(balance)) return;
-
       dispatch(setAccountBalance(balance));
-
       if (typeof data.currency === 'string' && data.currency.trim()) {
         dispatch(setAccountCurrency(data.currency));
       }
@@ -108,7 +116,7 @@ function useMarketSocket() {
         dispatch(setMarketSocketStatus('disconnected'));
       }
     };
-  }, [dispatch]);
+  }, [dispatch, isAuthenticated]);
 
   return {
     socket: sharedMarketSocket,
@@ -120,4 +128,3 @@ function useMarketSocket() {
 }
 
 export default useMarketSocket;
-

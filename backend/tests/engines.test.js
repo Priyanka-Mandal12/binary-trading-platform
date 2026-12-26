@@ -1,4 +1,4 @@
-﻿import test, { beforeEach } from "node:test";
+import test, { beforeEach } from "node:test";
 import assert from "node:assert/strict";
 
 import { ASSETS, marketState } from "../src/data/demoMarket.js";
@@ -108,7 +108,7 @@ test("market price lookup rejects unsupported assets", () => {
 });
 
 test("market tick produces valid demo updates for supported assets", () => {
-  const updates = processMarketTick();
+  const updates = processMarketTick(calculatePlatformExposure([]));
 
   assert.equal(updates.length, ASSETS.length);
 
@@ -122,6 +122,48 @@ test("market tick produces valid demo updates for supported assets", () => {
     assert.ok(Number.isFinite(update.timestamp));
     assert.equal(update.price, state.price);
     assert.equal(update.timestamp, state.timestamp);
+  }
+});
+
+test("market tick requires a valid exposure snapshot", () => {
+  assert.throws(
+    () => processMarketTick(),
+    /valid platform exposure snapshot/
+  );
+
+  assert.throws(
+    () => processMarketTick({ buyInvestment: 10 }),
+    /valid platform exposure snapshot/
+  );
+});
+
+test("market prices remain independent of different exposure snapshots", () => {
+  const originalRandom = Math.random;
+
+  try {
+    Math.random = () => 0.75;
+
+    const buyExposure = calculatePlatformExposure([
+      { status: "OPEN", direction: "BUY", amount: 100 }
+    ]);
+
+    const firstUpdates = processMarketTick(buyExposure)
+      .map(({ asset, price }) => ({ asset, price }));
+
+    for (const asset of ASSETS) {
+      marketState.get(asset.symbol).price = asset.price;
+    }
+
+    const sellExposure = calculatePlatformExposure([
+      { status: "OPEN", direction: "SELL", amount: 9000 }
+    ]);
+
+    const secondUpdates = processMarketTick(sellExposure)
+      .map(({ asset, price }) => ({ asset, price }));
+
+    assert.deepEqual(secondUpdates, firstUpdates);
+  } finally {
+    Math.random = originalRandom;
   }
 });
 

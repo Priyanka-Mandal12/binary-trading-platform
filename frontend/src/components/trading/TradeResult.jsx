@@ -31,7 +31,7 @@ function TradeResult({ trade, onClose, isDemo = true }) {
 
   const formatValue = (value) => {
     if (value === null || value === undefined || value === '') {
-      return 'â€”';
+      return '—';
     }
 
     return Number.isFinite(Number(value))
@@ -43,11 +43,11 @@ function TradeResult({ trade, onClose, isDemo = true }) {
   };
 
   const formatDate = (value) => {
-    if (!value) return 'â€”';
+    if (!value) return '—';
 
     const date = new Date(value);
 
-    return Number.isNaN(date.getTime()) ? 'â€”' : date.toLocaleString();
+    return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString();
   };
 
   const currency = trade.currency || 'USD';
@@ -76,7 +76,7 @@ function TradeResult({ trade, onClose, isDemo = true }) {
           </div>
 
           <p className="mt-1 text-xs text-[#8994a5]">
-            {trade.asset || 'Trading instrument'} Â· {trade.direction || 'â€”'} Â· Demo settlement
+            {trade.asset || 'Trading instrument'} · {trade.direction || '—'} · Demo settlement
           </p>
         </div>
 
@@ -115,7 +115,7 @@ function TradeResult({ trade, onClose, isDemo = true }) {
           <p className="mt-2 text-2xl font-bold text-white">
             {trade.payoutPercentage !== null && trade.payoutPercentage !== undefined
               ? `${formatValue(trade.payoutPercentage)}%`
-              : 'â€”'}
+              : '—'}
           </p>
         </div>
       </div>
@@ -124,7 +124,7 @@ function TradeResult({ trade, onClose, isDemo = true }) {
       <div className="grid grid-cols-2 gap-4 border-t border-[#252e3a] px-4 py-4 sm:grid-cols-4 sm:px-5">
         <div>
           <p className="text-xs text-[#8994a5]">Asset</p>
-          <p className="mt-1 text-sm font-semibold text-white">{trade.asset || 'â€”'}</p>
+          <p className="mt-1 text-sm font-semibold text-white">{trade.asset || '—'}</p>
         </div>
 
         <div>
@@ -139,7 +139,7 @@ function TradeResult({ trade, onClose, isDemo = true }) {
             ) : (
               <ArrowDownRight size={15} />
             )}
-            {trade.direction || 'â€”'}
+            {trade.direction || '—'}
           </p>
         </div>
 
@@ -171,7 +171,7 @@ function TradeResult({ trade, onClose, isDemo = true }) {
             <Wallet size={13} />
             Trade ID
           </p>
-          <p className="mt-1 truncate text-xs text-white">{trade.id || 'â€”'}</p>
+          <p className="mt-1 truncate text-xs text-white">{trade.id || '—'}</p>
         </div>
       </div>
 

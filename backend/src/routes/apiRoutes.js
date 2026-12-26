@@ -1,15 +1,24 @@
-﻿import { Router } from "express";
-import { randomUUID } from "node:crypto";
+import { Router } from "express";
+import { isDemoMarketEnabled } from "../config/demoMode.js";
 
 import {
-  demoAccount,
+  registerUser,
+  loginUser,
+  getUserFromAuthorizationHeader,
+  revokeSession
+} from "../services/authService.js";
+
+import {
+  getAccountBalance,
+  getAccountProfile,
+  updateDemoProfile,
   createTrade,
   getOpenTrades,
   getTradeHistory,
   getTradeById,
   getTradeStatistics,
   getAccountTransactions,
-  updateDemoProfile
+  getPlatformExposureTrades
 } from "../services/demoTradingService.js";
 
 import {
@@ -25,109 +34,187 @@ import {
   calculatePlatformExposure
 } from "../engines/platformExposureEngine.js";
 
-import { trades } from "../services/demoTradingService.js";
-
 const router = Router();
 
-const demoUser = () => ({
-  id: demoAccount.id,
-  name: demoAccount.name,
-  email: demoAccount.email,
-  currency: demoAccount.currency,
-  demo: true
-});
+const requireAuth = async (req, res, next) => {
+  try {
+    const user = await getUserFromAuthorizationHeader(
+      req.get("authorization")
+    );
 
-// Demo authentication
-router.post("/auth/register", (req, res) => {
-  const { name, email } = req.body || {};
+    if (!user) {
+      return res.status(401).json({
+        message: "Authentication required."
+      });
+    }
 
-  if (!name || !email) {
-    return res.status(400).json({ message: "Name and email are required" });
+    req.user = user;
+    return next();
+  } catch (error) {
+    return next(error);
   }
+};
 
-  return res.status(201).json({
-    message: "Demo registration successful",
-    token: "demo-session",
-    user: { ...demoUser(), name, email }
-  });
+// Authentication
+router.post("/auth/register", async (req, res) => {
+  try {
+    const user = await registerUser(req.body || {});
+
+    return res.status(201).json({
+      message: "Registration successful. You can now log in.",
+      user
+    });
+  } catch (error) {
+    return res.status(error.status || 500).json({
+      message: error.status ? error.message : "Registration failed."
+    });
+  }
 });
 
-router.post("/auth/login", (req, res) => {
+router.post("/auth/login", async (req, res) => {
+  try {
+    const result = await loginUser(req.body || {});
+
+    return res.json({
+      message: "Login successful.",
+      ...result
+    });
+  } catch (error) {
+    return res.status(error.status || 500).json({
+      message: error.status ? error.message : "Login failed."
+    });
+  }
+});
+
+router.post("/auth/logout", requireAuth, async (req, res) => {
+  try {
+    await revokeSession(req.get("authorization"));
+    return res.json({ message: "Logout successful." });
+  } catch (error) {
+    return res.status(500).json({
+      message: "Logout failed."
+    });
+  }
+});
+
+router.get("/auth/me", requireAuth, (req, res) => {
   return res.json({
-    message: "Demo login successful",
-    token: "demo-session",
-    user: demoUser()
+    user: req.user,
+    authenticated: true
   });
-});
-
-router.post("/auth/logout", (req, res) => {
-  res.json({ message: "Demo logout successful" });
-});
-
-router.get("/auth/me", (req, res) => {
-  res.json({ user: demoUser(), authenticated: true });
 });
 
 router.post("/auth/forgot-password", (req, res) => {
-  res.json({
-    message: "Demo password reset request accepted. No email is sent."
+  return res.status(503).json({
+    message: "Password recovery is unavailable until an email service is configured."
   });
 });
 
 router.post("/auth/reset-password", (req, res) => {
-  res.json({
-    message: "Demo password reset accepted. No real password is stored."
+  return res.status(503).json({
+    message: "Password reset is unavailable until an email service is configured."
   });
 });
 
-// Account
-router.get("/account/balance", (req, res) => {
-  res.json({
-    balance: demoAccount.balance,
-    currency: demoAccount.currency,
+// Private account endpoints
+router.get("/account/balance", requireAuth, async (req, res) => {
+  try {
+    const account = await getAccountBalance(req.user.id);
+    return res.json(account);
+  } catch (error) {
+    return res.status(error.status || 500).json({
+      message: error.status ? error.message : "Unable to load account balance."
+    });
+  }
+});
+
+router.get("/account/profile", requireAuth, async (req, res) => {
+  try {
+    const profile = await getAccountProfile(req.user.id);
+    return res.json({ profile });
+  } catch (error) {
+    return res.status(error.status || 500).json({
+      message: error.status ? error.message : "Unable to load account profile."
+    });
+  }
+});
+
+router.put("/account/profile", requireAuth, async (req, res) => {
+  try {
+    const profile = await updateDemoProfile(req.user.id, req.body || {});
+    return res.json({ profile });
+  } catch (error) {
+    return res.status(error.status || 500).json({
+      message: error.status ? error.message : "Unable to update account profile."
+    });
+  }
+});
+
+router.get("/account/transactions", requireAuth, async (req, res) => {
+  try {
+    const transactions = await getAccountTransactions(
+      req.user.id,
+      req.query
+    );
+
+    return res.json({
+      transactions,
+      currency: "USD"
+    });
+  } catch (error) {
+    return res.status(500).json({
+      message: "Unable to load account transactions."
+    });
+  }
+});
+
+// Public market data
+const isMarketSimulationEnabled = isDemoMarketEnabled;
+
+router.get("/market/assets", (req, res) => {
+  return res.json({
+    assets: getMarketAssets(),
     demo: true
   });
 });
 
-router.get("/account/profile", (req, res) => {
-  res.json({ profile: demoUser() });
-});
-
-router.put("/account/profile", (req, res) => {
-  res.json({ profile: updateDemoProfile(req.body) });
-});
-
-router.get("/account/transactions", (req, res) => {
-  res.json({
-    transactions: getAccountTransactions(req.query),
-    currency: demoAccount.currency
-  });
-});
-
-// Market
-router.get("/market/assets", (req, res) => {
-  res.json({ assets: getMarketAssets(), demo: true });
-});
-
 router.get("/market/price", (req, res) => {
+  if (!isMarketSimulationEnabled()) {
+    return res.status(503).json({
+      message: "Verified market data is unavailable.",
+      provider: "NOT_CONFIGURED"
+    });
+  }
+
   try {
     const symbol = String(req.query.asset || "EURUSD").toUpperCase();
-    res.json(getMarketPrice(symbol));
+    return res.json(getMarketPrice(symbol));
   } catch (error) {
-    res.status(404).json({ message: error.message });
+    return res.status(404).json({ message: error.message });
   }
 });
 
 router.get("/market/status", (req, res) => {
-  res.json({
-    status: "OPEN",
+  const simulationEnabled = isMarketSimulationEnabled();
+
+  return res.json({
+    status: simulationEnabled ? "OPEN" : "UNAVAILABLE",
     mode: "DEMO",
-    provider: "SIMULATED",
-    message: "Simulated demonstration market. Not live financial data."
+    provider: simulationEnabled ? "SIMULATED" : "NOT_CONFIGURED",
+    message: simulationEnabled
+      ? "Development simulation. Not live financial data."
+      : "Verified market data provider is not configured. Trading is unavailable."
   });
 });
 
 router.get("/market/candles", (req, res) => {
+  if (!isMarketSimulationEnabled()) {
+    return res.status(503).json({
+      message: "Verified historical market data is unavailable.",
+      provider: "NOT_CONFIGURED"
+    });
+  }
+
   try {
     const asset = String(req.query.asset || "EURUSD").toUpperCase();
     const timeframe = String(req.query.timeframe || "1m");
@@ -141,60 +228,104 @@ router.get("/market/candles", (req, res) => {
       (!Number.isFinite(to) || candle.time <= to)
     );
 
-    res.json({
+    return res.json({
       asset,
       timeframe,
       candles: filtered,
       demo: true
     });
   } catch (error) {
-    res.status(400).json({ message: error.message });
+    return res.status(400).json({ message: error.message });
   }
 });
-
-// Trades
-router.post("/trades", (req, res) => {
+// Private trading endpoints
+router.post("/trades", requireAuth, async (req, res) => {
   try {
-    const trade = createTrade(req.body);
-    req.app.get("io").emit("trade:update", { trade });
-    req.app.get("io").emit("account:balance", {
-      balance: demoAccount.balance,
-      currency: demoAccount.currency
-    });
+    const trade = await createTrade(req.user.id, req.body || {});
+    const account = await getAccountBalance(req.user.id);
+    const io = req.app.get("io");
 
-    res.status(201).json({ trade });
+    if (io) {
+      io.to(`user:${req.user.id}`).emit("trade:update", { trade });
+      io.to(`user:${req.user.id}`).emit("account:balance", account);
+
+      const openTrades = await getPlatformExposureTrades();
+
+      io.emit("exposure:update", {
+        exposure: calculatePlatformExposure(openTrades),
+        timestamp: Date.now()
+      });
+    }
+
+    return res.status(201).json({ trade });
   } catch (error) {
-    res.status(400).json({ message: error.message });
+    return res.status(error.status || 400).json({
+      message: error.message || "Unable to create trade."
+    });
   }
 });
 
-router.get("/trades/open", (req, res) => {
-  res.json({ trades: getOpenTrades() });
-});
-
-router.get("/trades/history", (req, res) => {
-  res.json({ trades: getTradeHistory(req.query) });
-});
-
-router.get("/trades/statistics", (req, res) => {
-  res.json(getTradeStatistics());
-});
-
-router.get("/trades/:id", (req, res) => {
-  const trade = getTradeById(req.params.id);
-
-  if (!trade) {
-    return res.status(404).json({ message: "Trade not found" });
+router.get("/trades/open", requireAuth, async (req, res) => {
+  try {
+    const trades = await getOpenTrades(req.user.id);
+    return res.json({ trades });
+  } catch (error) {
+    return res.status(500).json({
+      message: "Unable to load open trades."
+    });
   }
-
-  return res.json({ trade });
 });
 
-// Platform exposure
-router.get("/exposure", (req, res) => {
-  res.json({
-    exposure: calculatePlatformExposure(trades)
-  });
+router.get("/trades/history", requireAuth, async (req, res) => {
+  try {
+    const trades = await getTradeHistory(req.user.id, req.query);
+    return res.json({ trades });
+  } catch (error) {
+    return res.status(500).json({
+      message: "Unable to load trade history."
+    });
+  }
+});
+
+router.get("/trades/statistics", requireAuth, async (req, res) => {
+  try {
+    return res.json(await getTradeStatistics(req.user.id));
+  } catch (error) {
+    return res.status(500).json({
+      message: "Unable to load trade statistics."
+    });
+  }
+});
+
+router.get("/trades/:id", requireAuth, async (req, res) => {
+  try {
+    const trade = await getTradeById(req.params.id, req.user.id);
+
+    if (!trade) {
+      return res.status(404).json({ message: "Trade not found." });
+    }
+
+    return res.json({ trade });
+  } catch (error) {
+    return res.status(500).json({
+      message: "Unable to load trade."
+    });
+  }
+});
+
+// Public platform-wide exposure (aggregate only)
+router.get("/exposure", async (req, res) => {
+  try {
+    const openTrades = await getPlatformExposureTrades();
+
+    return res.json({
+      exposure: calculatePlatformExposure(openTrades)
+    });
+  } catch (error) {
+    return res.status(500).json({
+      message: "Unable to calculate platform exposure."
+    });
+  }
 });
 
 export default router;
